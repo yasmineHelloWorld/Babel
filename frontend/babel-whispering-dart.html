@@ -61,7 +61,7 @@ kbd{float:right;font:600 11px 'Pixelify Sans',monospace;color:#9d9ad8;border:1px
   <div class="row"><span>Listener reads</span><b id="al">0%</b></div>
   <div class="row"><span>Rival reads</span><b id="ar">0%</b></div></div>
  <div class="bx"><h2>Lexicon: runes settling into meaning</h2><div class="lg" id="lx"></div></div>
- <div class="bx ctl"><button class="pb" data-a="w">Whisper<kbd>Space</kbd></button><button class="pb" data-a="e" id="bE">Evolve: off<kbd>E</kbd></button><button class="pb" data-a="s">Skip +25 epochs<kbd>S</kbd></button><button class="pb" data-a="j">Begin the judgment<kbd>J</kbd></button><button class="pb" data-a="m" id="bM">Sound: off<kbd>M</kbd></button></div>
+ <div class="bx ctl"><button class="pb" data-a="w">Whisper<kbd>Space</kbd></button><button class="pb" data-a="e" id="bE">Evolve: off<kbd>E</kbd></button><button class="pb" data-a="s">Skip +25 epochs<kbd>S</kbd></button><button class="pb" data-a="j">Begin the judgment<kbd>J</kbd></button><a class="pb" id="research-link" href="research-lab.html" style="text-decoration:none">🧪 Open the Research Lab</a><button class="pb" data-a="m" id="bM">Sound: off<kbd>M</kbd></button></div>
 </div>
 <div class="tray" id="tray" hidden><span>Which did the Speaker mean?</span><div id="tr" style="display:flex;gap:10px"></div></div>
 <div class="ov" id="vd"><div class="vd"><h2>Verdict</h2><div class="sc">You <b id="vY">0</b> – <b id="vR">0</b> Rival</div><p id="vT"></p><div class="row"><button class="pb" id="again">Watch a new language form</button><button class="pb" id="keep">Keep watching</button></div></div></div>
@@ -228,6 +228,20 @@ let last=performance.now();(function f(n){const dt=Math.min(.05,(n-last)/1000);l
 var wsReady=false, _ws=null, _wsWaiting=false, _evolveActive=false;
 var _pendingRound=null, _wsRound=null, _wsJudge=null, _serverStats=null, _lastAnswerIdx=-1;
 var _judgeHoldTimer=null, _queuedJudgeRound=null;
+
+document.getElementById('research-link').addEventListener('click', function(){
+  try {
+    var lexicon = Array.from({length:16}, function(_,i){
+      var shape = dom(i % 4).r, colour = dom(4 + Math.floor(i / 4)).r;
+      return [Number.isInteger(shape) && shape >= 0 ? shape : A[i % 4],
+              Number.isInteger(colour) && colour >= 0 ? colour : B[Math.floor(i / 4)]];
+    });
+    sessionStorage.setItem('babelResearchSeedLanguage', JSON.stringify({
+      source: wsReady ? 'Babel neural training backend' : 'Babel local game simulation',
+      epoch: EP, lexicon: lexicon
+    }));
+  } catch(e) { /* Research Lab still opens with its seeded founder language. */ }
+});
 
 function _clearJudgeTimers(){
   if(_judgeHoldTimer){ clearTimeout(_judgeHoldTimer); _judgeHoldTimer=null; }

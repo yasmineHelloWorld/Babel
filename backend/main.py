@@ -124,6 +124,11 @@ async def finale_page() -> FileResponse:
     return FileResponse(_frontend_file("finale.html"))
 
 
+@app.get("/research-lab.html")
+async def research_lab_page() -> FileResponse:
+    return FileResponse(_frontend_file("research-lab.html"))
+
+
 @app.get("/health")
 async def health() -> JSONResponse:
     return JSONResponse({"status": "ok"})

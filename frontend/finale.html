@@ -145,7 +145,7 @@ h1{font-size:clamp(34px,7vw,64px);font-weight:800;margin:0;letter-spacing:-.02em
   </div>
  </aside>
 </div>
-<div class="cta"><button class="btn big" id="zoom">✦ Zoom out to the Archipelago</button></div>
+<div class="cta" style="gap:14px;flex-wrap:wrap"><button class="btn big" id="zoom">✦ Zoom out to the Archipelago</button><a class="btn mint big" id="lab-link" href="research-lab.html" style="text-decoration:none">🧪 Enter the Research Lab</a></div>
 </main>
 
 <section id="s2" aria-label="The Cosmic Archipelago">
@@ -170,6 +170,19 @@ h1{font-size:clamp(34px,7vw,64px);font-weight:800;margin:0;letter-spacing:-.02em
 const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RUN=(()=>{try{return JSON.parse(new URLSearchParams(location.search).get('run')||'null')}catch{return null}})();
+document.getElementById('lab-link').addEventListener('click',function(){
+ try {
+  if(!RUN||!Array.isArray(RUN.lexicon))return;
+  const symbols=RUN.lexicon;
+  const lexicon=Array.from({length:16},(_,i)=>{
+   const shape=symbols.find(x=>x.meaning===i%4)?.symbol;
+   const colour=symbols.find(x=>x.meaning===4+Math.floor(i/4))?.symbol;
+   return [Number.isInteger(shape)&&shape>=0?shape:i%4,
+           Number.isInteger(colour)&&colour>=0?colour:4+Math.floor(i/4)];
+  });
+  sessionStorage.setItem('babelResearchSeedLanguage',JSON.stringify({source:RUN.backend?'Babel neural training backend':'Babel local game simulation',epoch:RUN.epochs||0,lexicon}));
+ } catch(e) { /* Research Lab still opens with its seeded founder language. */ }
+});
 if(RUN&&Array.isArray(RUN.runes))RUN.runes=RUN.runes.map(rows=>typeof rows==='string'?rows.match(/.{1,5}/g).map(row=>Array.from(row,Number)):rows);
 if(RUN&&Array.isArray(RUN.runes)){
  const defs=document.querySelector('svg defs');
