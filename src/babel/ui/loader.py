@@ -16,7 +16,8 @@ def list_run_dirs(runs_dir: str | Path = "runs") -> list[Path]:
     if not root.exists():
         return []
     dirs = [
-        p for p in root.iterdir()
+        p
+        for p in root.iterdir()
         if p.is_dir() and (p / "config.json").is_file() and (p / "predictions.npz").is_file()
     ]
     return sorted(dirs, key=lambda p: p.name, reverse=True)
@@ -55,7 +56,9 @@ def load_summaries(runs_dir: str | Path = "runs") -> dict[str, dict]:
     return out
 
 
-def predict_with_saved_listener(run_dir: str | Path, message: list[int] | np.ndarray) -> tuple[np.ndarray, ...]:
+def predict_with_saved_listener(
+    run_dir: str | Path, message: list[int] | np.ndarray
+) -> tuple[np.ndarray, ...]:
     """Query a saved Listener checkpoint with discrete symbol IDs only (for Human Arena)."""
     path = Path(run_dir)
     msg_arr = np.asarray(message, dtype=np.int64)

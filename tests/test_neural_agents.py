@@ -20,7 +20,12 @@ class NeuralAgentTests(unittest.TestCase):
     def test_protocol_and_strict_information_boundary(self):
         speaker = NeuralSpeaker(input_dim=6, vocab_size=3, message_length=2, hidden_dim=16, seed=0)
         listener = NeuralListener(
-            vocab_size=3, message_length=2, target_cardinalities=(3, 3), hidden_dim=16, mode="holistic", seed=0
+            vocab_size=3,
+            message_length=2,
+            target_cardinalities=(3, 3),
+            hidden_dim=16,
+            mode="holistic",
+            seed=0,
         )
         self.assertIsInstance(speaker, SpeakerAgent)
         self.assertIsInstance(listener, ListenerAgent)
@@ -40,27 +45,46 @@ class NeuralAgentTests(unittest.TestCase):
         self.assertEqual(msgs.dtype, torch.int64)
         loss = -(log_probs + 0.05 * entropy).mean()
         loss.backward()
-        grad_norm = sum(p.grad.abs().sum().item() for p in speaker.parameters() if p.grad is not None)
+        grad_norm = sum(
+            p.grad.abs().sum().item() for p in speaker.parameters() if p.grad is not None
+        )
         self.assertGreater(grad_norm, 0.0)
 
     def test_neural_training_is_reproducible_across_identical_seeds(self):
         world = generate_synthetic_world()
         x = np.stack([obj["features"] for obj in world["objects"]])
-        y = np.array([[obj["shape_id"], obj["color_id"]] for obj in world["objects"]], dtype=np.int64)
+        y = np.array(
+            [[obj["shape_id"], obj["color_id"]] for obj in world["objects"]], dtype=np.int64
+        )
         cfg = NeuralTrainingConfig(
-            vocab_size=3, message_length=2, hidden_dim=32, embed_dim=16, epochs=40, batch_size=9, log_every=20
+            vocab_size=3,
+            message_length=2,
+            hidden_dim=32,
+            embed_dim=16,
+            epochs=40,
+            batch_size=9,
+            log_every=20,
         )
         run_a = train_neural_agents(x, y, config=cfg, seed=7)
         run_b = train_neural_agents(x, y, config=cfg, seed=7)
-        np.testing.assert_array_equal(run_a["train_eval"]["messages"], run_b["train_eval"]["messages"])
-        self.assertAlmostEqual(run_a["train_eval"]["exact_accuracy"], run_b["train_eval"]["exact_accuracy"])
+        np.testing.assert_array_equal(
+            run_a["train_eval"]["messages"], run_b["train_eval"]["messages"]
+        )
+        self.assertAlmostEqual(
+            run_a["train_eval"]["exact_accuracy"], run_b["train_eval"]["exact_accuracy"]
+        )
 
     def test_neural_agents_solve_synthetic_world_and_structured_generalizes_zero_shot(self):
         split = generate_synthetic_split(held_out_pairs=((2, 0),))
         x_train = np.stack([obj["features"] for obj in split["train_objects"]])
-        y_train = np.array([[obj["shape_id"], obj["color_id"]] for obj in split["train_objects"]], dtype=np.int64)
+        y_train = np.array(
+            [[obj["shape_id"], obj["color_id"]] for obj in split["train_objects"]], dtype=np.int64
+        )
         x_held = np.stack([obj["features"] for obj in split["held_out_objects"]])
-        y_held = np.array([[obj["shape_id"], obj["color_id"]] for obj in split["held_out_objects"]], dtype=np.int64)
+        y_held = np.array(
+            [[obj["shape_id"], obj["color_id"]] for obj in split["held_out_objects"]],
+            dtype=np.int64,
+        )
 
         cfg = NeuralTrainingConfig(
             vocab_size=3,
@@ -89,7 +113,9 @@ class NeuralAgentTests(unittest.TestCase):
             held_preds = np.column_stack([np.argmax(p, axis=-1) for p in held_probs])
             held_attr = float(np.mean(held_preds == y_held))
             all_x = np.stack([obj["features"] for obj in split["objects"]])
-            all_y = np.array([[obj["shape_id"], obj["color_id"]] for obj in split["objects"]], dtype=np.int64)
+            all_y = np.array(
+                [[obj["shape_id"], obj["color_id"]] for obj in split["objects"]], dtype=np.int64
+            )
             all_msgs = result["speaker"].act(all_x, deterministic=True)
             posdis = positional_disentanglement(all_msgs, all_y)
             best_train_acc = max(best_train_acc, train_acc)
@@ -103,7 +129,9 @@ class NeuralAgentTests(unittest.TestCase):
     def test_both_reinforce_ablation_learns_above_chance(self):
         world = generate_synthetic_world()
         x = np.stack([obj["features"] for obj in world["objects"]])
-        y = np.array([[obj["shape_id"], obj["color_id"]] for obj in world["objects"]], dtype=np.int64)
+        y = np.array(
+            [[obj["shape_id"], obj["color_id"]] for obj in world["objects"]], dtype=np.int64
+        )
         cfg = NeuralTrainingConfig(
             vocab_size=3,
             message_length=2,

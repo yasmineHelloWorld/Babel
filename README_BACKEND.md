@@ -36,7 +36,7 @@ D:\babel-env\Scripts\pip install -r requirements_backend.txt
 
 ```powershell
 cd C:\Users\Lenovo\Downloads\Babel\Babel
-D:\babel-env\Scripts\uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+D:\babel-env\Scripts\python.exe -m backend
 ```
 
 Then open **http://localhost:8000** in your browser.  
@@ -56,7 +56,7 @@ Options:
 | `--epochs` | 2000 | Training steps |
 | `--seed` | 0 | Global RNG seed |
 | `--gumbel` | off | Use Gumbel-softmax instead of REINFORCE |
-| `--rival-lr-mult` | 0.2 | Rival learning-rate multiplier |
+| `--rival-lr-mult` | 0.001 | Rival learning-rate multiplier |
 | `--plot` | off | Save `accuracy_curve.png` after training |
 | `--log-dir` | `runs/` | Directory for `.jsonl` logs |
 
@@ -122,7 +122,7 @@ D:\babel-env\Scripts\python.exe -m pytest -v
 |-----------|-------------|
 | **Speaker** | Linear(8→128)→ReLU→Linear(128→128)→ReLU; head₁: Linear(128→16); sym_embed: Embedding(16,32); head₂: Linear(160→16) |
 | **Listener** | Embedding(16,32)×2→flatten(64); Linear(64→128)→ReLU→Linear(128→128)→ReLU; shape_head(128→4); color_head(128→4) |
-| **Rival** | Same as Listener, lr × 0.2 |
+| **Rival** | Same as Listener, lr × 0.001 by default |
 
 Training:
 - **REINFORCE** with EMA baseline (α=0.05) + entropy bonus (annealed 0.10→0.01 over 1500 epochs)  

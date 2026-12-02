@@ -5,8 +5,8 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from babel.datasets.tabular import load_car_evaluation, load_congressional_voting_records
 from babel.config import TabularConfig
+from babel.datasets.tabular import load_car_evaluation, load_congressional_voting_records
 from babel.preprocessing import prepare_tabular_data
 from babel.split_guard import DataSplit, SplitGuard
 from babel.tabular_experiment import prepare_tabular_experiment
@@ -58,7 +58,10 @@ class PhaseThreeTabularTests(unittest.TestCase):
 
         self.assertEqual(first.sha256, reused.sha256)
         self.assertEqual(first.sha256, loaded.sha256)
-        self.assertEqual(len(np.unique(np.concatenate((loaded.train, loaded.validation, loaded.test)))), len(labels))
+        self.assertEqual(
+            len(np.unique(np.concatenate((loaded.train, loaded.validation, loaded.test)))),
+            len(labels),
+        )
         for indices in (loaded.train, loaded.validation, loaded.test):
             counts = np.bincount(labels[indices], minlength=3)
             self.assertGreater(np.min(counts), 0)
@@ -73,11 +76,13 @@ class PhaseThreeTabularTests(unittest.TestCase):
                 guard.load(labels=changed)
 
     def test_tabular_config_round_trips_held_out_values(self):
-        config = TabularConfig.from_dict({
-            "dataset": "congressional_voting_records",
-            "held_out_combinations": [[0, 2], [1, 1]],
-            "held_out_columns": [3, 8],
-        })
+        config = TabularConfig.from_dict(
+            {
+                "dataset": "congressional_voting_records",
+                "held_out_combinations": [[0, 2], [1, 1]],
+                "held_out_columns": [3, 8],
+            }
+        )
         config.validate()
         self.assertEqual(config.held_out_combinations, ((0, 2), (1, 1)))
         self.assertEqual(config.held_out_columns, (3, 8))
@@ -96,9 +101,12 @@ class PhaseThreeTabularTests(unittest.TestCase):
             with ZipFile(data_dir / "congressional-voting-records.zip", "w") as archive:
                 archive.writestr("house-votes-84.data", "\n".join(rows) + "\n")
 
-            result = prepare_tabular_experiment(TabularConfig(
-                data_dir=str(data_dir), splits_dir=str(root / "splits"),
-            ))
+            result = prepare_tabular_experiment(
+                TabularConfig(
+                    data_dir=str(data_dir),
+                    splits_dir=str(root / "splits"),
+                )
+            )
             self.assertTrue(Path(result["summary_path"]).is_file())
 
         self.assertEqual(result["dataset"], "congressional_voting_records")
@@ -123,7 +131,9 @@ class PhaseThreeTabularTests(unittest.TestCase):
         features[:, 5] = [pair[1] for pair in pairs]
         held_out = {(0, 0), (3, 2)}
         with tempfile.TemporaryDirectory() as tmp:
-            split = SplitGuard(Path(tmp) / "car.npz").create_held_out_combinations(features, held_out=held_out, seed=8)
+            split = SplitGuard(Path(tmp) / "car.npz").create_held_out_combinations(
+                features, held_out=held_out, seed=8
+            )
             guard = SplitGuard(Path(tmp) / "car.npz")
             reloaded = guard.create_held_out_combinations(features, held_out=held_out, seed=8)
 

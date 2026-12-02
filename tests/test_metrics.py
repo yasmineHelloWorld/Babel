@@ -29,10 +29,14 @@ class LanguageMetricTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["shape_mutual_information_bits"], np.log2(3))
         self.assertAlmostEqual(metrics["color_mutual_information_bits"], np.log2(3))
         self.assertAlmostEqual(metrics["object_mutual_information_bits"], np.log2(9))
-        self.assertAlmostEqual(metrics["position_property_mutual_information_bits"]["0:shape"], np.log2(3))
+        self.assertAlmostEqual(
+            metrics["position_property_mutual_information_bits"]["0:shape"], np.log2(3)
+        )
         self.assertAlmostEqual(metrics["position_property_mutual_information_bits"]["0:color"], 0.0)
         self.assertAlmostEqual(metrics["position_property_mutual_information_bits"]["1:shape"], 0.0)
-        self.assertAlmostEqual(metrics["position_property_mutual_information_bits"]["1:color"], np.log2(3))
+        self.assertAlmostEqual(
+            metrics["position_property_mutual_information_bits"]["1:color"], np.log2(3)
+        )
         self.assertAlmostEqual(metrics["posdis"], 1.0)
         self.assertEqual(metrics["active_vocabulary"], 3)
         self.assertAlmostEqual(metrics["ambiguity_bits"], 0.0)
@@ -64,7 +68,9 @@ class LanguageMetricTests(unittest.TestCase):
         features = np.array([obj["features"] for obj in self.objects])
 
         self.assertAlmostEqual(topographic_similarity(messages, features), 1.0)
-        rho, pval = topographic_similarity_with_pvalue(messages, features, n_permutations=200, seed=0)
+        rho, pval = topographic_similarity_with_pvalue(
+            messages, features, n_permutations=200, seed=0
+        )
         self.assertAlmostEqual(rho, 1.0)
         self.assertLess(pval, 0.02)
 
@@ -78,14 +84,16 @@ class LanguageMetricTests(unittest.TestCase):
     def test_classification_and_multi_attribute_metrics(self):
         y_true = np.array([0, 1, 2, 0, 1, 2])
         y_pred = np.array([0, 1, 2, 0, 2, 2])
-        y_proba = np.array([
-            [0.9, 0.05, 0.05],
-            [0.1, 0.8, 0.1],
-            [0.05, 0.1, 0.85],
-            [0.85, 0.1, 0.05],
-            [0.2, 0.3, 0.5],
-            [0.05, 0.1, 0.85],
-        ])
+        y_proba = np.array(
+            [
+                [0.9, 0.05, 0.05],
+                [0.1, 0.8, 0.1],
+                [0.05, 0.1, 0.85],
+                [0.85, 0.1, 0.05],
+                [0.2, 0.3, 0.5],
+                [0.05, 0.1, 0.85],
+            ]
+        )
         clf = compute_classification_metrics(y_true, y_pred, y_proba)
         self.assertAlmostEqual(clf["accuracy"], 5 / 6)
         self.assertGreater(clf["roc_auc_ovr"], 0.9)
@@ -112,7 +120,9 @@ class LanguageMetricTests(unittest.TestCase):
             # L_B expects pos 1 -> shape via inverse (+1 mod 3) and pos 0 -> color via inverse (+2 mod 3)
             return np.column_stack([(msgs[:, 1] + 1) % 3, (msgs[:, 0] + 2) % 3])
 
-        res = compute_dialect_matrix([msgs_a, msgs_b], [listener_a, listener_b], targets, vocab_size=3)
+        res = compute_dialect_matrix(
+            [msgs_a, msgs_b], [listener_a, listener_b], targets, vocab_size=3
+        )
         self.assertAlmostEqual(res["diagonal_mean"], 1.0)
         self.assertLess(res["raw_off_diagonal_mean"], 0.4)
         self.assertGreater(res["hungarian_off_diagonal_mean"], res["raw_off_diagonal_mean"])

@@ -1,0 +1,17 @@
+{
+  "python": "3.12.7",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "seed": 0,
+  "warmup_iterations": 3,
+  "measured_iterations": 20,
+  "train_step": {
+    "mean_ms": 13.948445010464638,
+    "p50_ms": 14.462500112131238,
+    "p95_ms": 15.731999883428216
+  },
+  "sample_round": {
+    "mean_ms": 1.7440599855035543,
+    "p50_ms": 1.6308000776916742,
+    "p95_ms": 2.37179989926517
+  }
+}

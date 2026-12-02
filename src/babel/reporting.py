@@ -67,11 +67,13 @@ def _render_rate_accuracy(name: str, payload: dict) -> list[str]:
         )
     if "test_class_coverage" in payload:
         lines.append(f"- **Held-out test class coverage:** `{payload['test_class_coverage']}`")
-    lines.extend([
-        "",
-        "| $K$ | Bits ($\\log_2 K$) | Emergent Acc | Emergent Macro-F1 | ROC AUC (OvR) | $I(O; M)$ (bits) | Active Vocab | k-Means VQ Acc | Size-Limited Tree Acc | Oracle (LogReg / MLP) |",
-        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-    ])
+    lines.extend(
+        [
+            "",
+            "| $K$ | Bits ($\\log_2 K$) | Emergent Acc | Emergent Macro-F1 | ROC AUC (OvR) | $I(O; M)$ (bits) | Active Vocab | k-Means VQ Acc | Size-Limited Tree Acc | Oracle (LogReg / MLP) |",
+            "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
 
     parity_notes = []
     for k_str, row in sorted(payload["results_by_vocab"].items(), key=lambda item: int(item[0])):
@@ -90,11 +92,17 @@ def _render_rate_accuracy(name: str, payload: dict) -> list[str]:
             f"| {k_str} | {row['bits_capacity']:.2f} | {em_acc} | {em_f1} | {em_auc} | {mi} | {av} | {km} | {tr} | {or_lr:.3f} / {or_mlp:.3f} |"
         )
         if n["active_vocabulary"]["mean"] <= 1.5:
-            parity_notes.append(f"At $K={k_str}$, active vocabulary averaged {n['active_vocabulary']['mean']:.1f} (symbol collapse observed).")
+            parity_notes.append(
+                f"At $K={k_str}$, active vocabulary averaged {n['active_vocabulary']['mean']:.1f} (symbol collapse observed)."
+            )
         if n["accuracy"]["mean"] + 0.01 < b["kmeans_vq"]["accuracy"]["mean"]:
-            parity_notes.append(f"At $K={k_str}$, emergent accuracy ({n['accuracy']['mean']:.3f}) trailed k-Means VQ ({b['kmeans_vq']['accuracy']['mean']:.3f}).")
+            parity_notes.append(
+                f"At $K={k_str}$, emergent accuracy ({n['accuracy']['mean']:.3f}) trailed k-Means VQ ({b['kmeans_vq']['accuracy']['mean']:.3f})."
+            )
         elif abs(n["accuracy"]["mean"] - b["kmeans_vq"]["accuracy"]["mean"]) <= 0.02:
-            parity_notes.append(f"At $K={k_str}$, emergent code achieved rough parity with k-Means VQ ({n['accuracy']['mean']:.3f} vs {b['kmeans_vq']['accuracy']['mean']:.3f}).")
+            parity_notes.append(
+                f"At $K={k_str}$, emergent code achieved rough parity with k-Means VQ ({n['accuracy']['mean']:.3f} vs {b['kmeans_vq']['accuracy']['mean']:.3f})."
+            )
 
     lines.append("")
     if parity_notes:

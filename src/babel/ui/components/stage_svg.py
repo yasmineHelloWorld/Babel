@@ -9,20 +9,32 @@ COLOR_HEX = {
     2: "#277da1",  # blue
 }
 COLOR_NAMES = ("red", "green", "blue")
-SYMBOL_COLORS = ("#3a86ff", "#ff006e", "#fb5607", "#8338ec", "#06d6a0", "#ffbe0b", "#118ab2", "#073b4c", "#6c757d")
+SYMBOL_COLORS = (
+    "#3a86ff",
+    "#ff006e",
+    "#fb5607",
+    "#8338ec",
+    "#06d6a0",
+    "#ffbe0b",
+    "#118ab2",
+    "#073b4c",
+    "#6c757d",
+)
 
 
 def _shape_svg(shape_id: int, color_id: int, size: int = 72) -> str:
     fill = COLOR_HEX.get(int(color_id), "#6c757d")
     if int(shape_id) == 0:
-        geom = f'<circle cx="{size//2}" cy="{size//2}" r="{size//2 - 8}" fill="{fill}" stroke="#1f2937" stroke-width="2.5"/>'
+        geom = f'<circle cx="{size // 2}" cy="{size // 2}" r="{size // 2 - 8}" fill="{fill}" stroke="#1f2937" stroke-width="2.5"/>'
     elif int(shape_id) == 1:
         geom = f'<rect x="10" y="10" width="{size - 20}" height="{size - 20}" rx="6" fill="{fill}" stroke="#1f2937" stroke-width="2.5"/>'
     else:
-        p1 = f"{size//2},8"
+        p1 = f"{size // 2},8"
         p2 = f"{size - 8},{size - 10}"
         p3 = f"8,{size - 10}"
-        geom = f'<polygon points="{p1} {p2} {p3}" fill="{fill}" stroke="#1f2937" stroke-width="2.5"/>'
+        geom = (
+            f'<polygon points="{p1} {p2} {p3}" fill="{fill}" stroke="#1f2937" stroke-width="2.5"/>'
+        )
     return f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}">{geom}</svg>'
 
 
@@ -45,8 +57,8 @@ def render_stage_html(
 
     pills = "".join(
         f'<span style="display:inline-flex;align-items:center;justify-content:center;'
-        f'width:44px;height:44px;border-radius:10px;margin:0 4px;'
-        f'background:{SYMBOL_COLORS[int(sym) % len(SYMBOL_COLORS)]};color:#fff;'
+        f"width:44px;height:44px;border-radius:10px;margin:0 4px;"
+        f"background:{SYMBOL_COLORS[int(sym) % len(SYMBOL_COLORS)]};color:#fff;"
         f'font-weight:700;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.2);">m={int(sym)}</span>'
         for sym in message
     )

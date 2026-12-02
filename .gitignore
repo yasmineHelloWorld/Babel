@@ -1,0 +1,38 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pip-audit-cache/
+.pytest-temp*/
+.coverage
+coverage.xml
+htmlcov/
+
+# Build outputs
+build/
+dist/
+.build-output/
+*.egg-info/
+
+# Runtime data and trained artifacts
+data/
+runs/
+*.npz
+*.pt
+*.pth
+*.ckpt
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

@@ -10,6 +10,7 @@ Babel is a research project for studying emergent discrete symbolic communicatio
 # Create venv on D: (C: has limited space)
 python -m venv D:\babel-env
 D:\babel-env\Scripts\Activate.ps1
+D:\babel-env\Scripts\python.exe -m pip install --upgrade pip setuptools
 pip install -e .
 ```
 

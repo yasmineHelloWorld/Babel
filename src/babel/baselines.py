@@ -29,15 +29,19 @@ class BaselinePredictions:
         """Save prediction vectors, probabilities, and budget metadata in a compressed NPZ."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        arrays = {f"{method}__{split}": values
-                  for method, splits in self.predictions.items()
-                  for split, values in splits.items()}
+        arrays = {
+            f"{method}__{split}": values
+            for method, splits in self.predictions.items()
+            for split, values in splits.items()
+        }
         if self.probabilities:
-            arrays.update({
-                f"{method}__proba__{split}": values
-                for method, splits in self.probabilities.items()
-                for split, values in splits.items()
-            })
+            arrays.update(
+                {
+                    f"{method}__proba__{split}": values
+                    for method, splits in self.probabilities.items()
+                    for split, values in splits.items()
+                }
+            )
         arrays.update({f"budget__{key}": np.asarray(value) for key, value in self.budget.items()})
         np.savez_compressed(path, **arrays)
         return path
@@ -65,19 +69,27 @@ def run_tabular_baselines(
         split = guard.load(labels=dataset.labels)
     prepared = prepare_tabular_data(dataset.features, dataset.labels, split)
     result = fit_predict_baselines(
-        prepared.train_features, prepared.train_labels,
-        prepared.validation_features, prepared.validation_labels,
-        prepared.test_features, prepared.test_labels,
-        message_symbols=message_symbols, message_length=message_length, seed=config.seed,
+        prepared.train_features,
+        prepared.train_labels,
+        prepared.validation_features,
+        prepared.validation_labels,
+        prepared.test_features,
+        prepared.test_labels,
+        message_symbols=message_symbols,
+        message_length=message_length,
+        seed=config.seed,
     )
     # Include ground truth and provenance so each saved prediction is directly
     # usable for confusion matrices and split-aware evaluation.
     result = BaselinePredictions(
-        {**result.predictions, "truth": {
-            "train": prepared.train_labels,
-            "validation": prepared.validation_labels,
-            "test": prepared.test_labels,
-        }},
+        {
+            **result.predictions,
+            "truth": {
+                "train": prepared.train_labels,
+                "validation": prepared.validation_labels,
+                "test": prepared.test_labels,
+            },
+        },
         {**result.budget, "dataset": config.dataset, "split_sha256": split.sha256},
         probabilities=result.probabilities,
     )
@@ -110,13 +122,15 @@ def fit_predict_baselines(
     labels = [np.asarray(y) for y in (train_labels, validation_labels, test_labels)]
     if any(x.ndim != 2 for x in arrays):
         raise ValueError("features must be two-dimensional encoded matrices")
-    if any(len(x) != len(y) for x, y in zip(arrays, labels)):
+    if len(arrays) != len(labels) or any(
+        len(x) != len(y) for x, y in zip(arrays, labels, strict=True)
+    ):
         raise ValueError("each feature split must align with its labels")
     if len({x.shape[1] for x in arrays}) != 1:
         raise ValueError("all feature splits must have the same encoded columns")
     if message_symbols < 2 or message_length < 1:
         raise ValueError("message_symbols must be >= 2 and message_length must be >= 1")
-    capacity = message_symbols ** message_length
+    capacity = message_symbols**message_length
     n_clusters = min(capacity, len(arrays[0]))
     if n_clusters < 1:
         raise ValueError("training split must not be empty")
@@ -130,17 +144,25 @@ def fit_predict_baselines(
     oracle = LogisticRegression(C=oracle_c, max_iter=2000, random_state=seed)
     oracle.fit(arrays[0], labels[0])
     output: dict[str, dict[str, np.ndarray]] = {
-        "full_data_oracle": {name: oracle.predict(x) for name, x in zip(split_names, arrays)}
+        "full_data_oracle": {
+            name: oracle.predict(x) for name, x in zip(split_names, arrays, strict=True)
+        }
     }
     probas: dict[str, dict[str, np.ndarray]] = {
-        "full_data_oracle": {name: oracle.predict_proba(x) for name, x in zip(split_names, arrays)}
+        "full_data_oracle": {
+            name: oracle.predict_proba(x) for name, x in zip(split_names, arrays, strict=True)
+        }
     }
 
     # Oracle 2: Nonlinear MLP on raw/PCA features.
     mlp_oracle = MLPClassifier(hidden_layer_sizes=(64, 64), max_iter=400, random_state=seed)
     mlp_oracle.fit(arrays[0], labels[0])
-    output["full_data_oracle_mlp"] = {name: mlp_oracle.predict(x) for name, x in zip(split_names, arrays)}
-    probas["full_data_oracle_mlp"] = {name: mlp_oracle.predict_proba(x) for name, x in zip(split_names, arrays)}
+    output["full_data_oracle_mlp"] = {
+        name: mlp_oracle.predict(x) for name, x in zip(split_names, arrays, strict=True)
+    }
+    probas["full_data_oracle_mlp"] = {
+        name: mlp_oracle.predict_proba(x) for name, x in zip(split_names, arrays, strict=True)
+    }
 
     # Quantization creates discrete codes; the listener/decoder sees cluster IDs ONLY.
     quantizer = KMeans(n_clusters=n_clusters, n_init=10, random_state=seed)
@@ -152,22 +174,22 @@ def fit_predict_baselines(
         if len(members):
             values, counts = np.unique(members, return_counts=True)
             code_to_label[code] = values[np.argmax(counts)]
-            for val, cnt in zip(values, counts):
+            for val, cnt in zip(values, counts, strict=True):
                 code_to_proba[code, class_to_idx[int(val)]] = cnt / len(members)
         else:
             code_to_label[code] = classes[0]
             code_to_proba[code, :] = 1.0 / n_classes
-    split_codes = {name: quantizer.predict(x) for name, x in zip(split_names, arrays)}
+    split_codes = {name: quantizer.predict(x) for name, x in zip(split_names, arrays, strict=True)}
     output["kmeans_vq"] = {name: code_to_label[codes] for name, codes in split_codes.items()}
     probas["kmeans_vq"] = {name: code_to_proba[codes] for name, codes in split_codes.items()}
 
     tree = DecisionTreeClassifier(max_leaf_nodes=capacity, random_state=seed)
     tree.fit(arrays[0], labels[0])
     output["size_limited_tree"] = {
-        name: tree.predict(x) for name, x in zip(split_names, arrays)
+        name: tree.predict(x) for name, x in zip(split_names, arrays, strict=True)
     }
     probas["size_limited_tree"] = {
-        name: tree.predict_proba(x) for name, x in zip(split_names, arrays)
+        name: tree.predict_proba(x) for name, x in zip(split_names, arrays, strict=True)
     }
     return BaselinePredictions(
         output,

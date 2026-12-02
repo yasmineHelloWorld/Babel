@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 
@@ -24,9 +24,15 @@ def train(config: RunConfig) -> dict:
     streams = make_random_streams(config.seed)
     environment = SyntheticEnvironment(streams.environment)
     objects = environment.objects
-    speaker = TabularSpeaker(len(objects), config.message_length, config.vocab_size, streams.speaker)
-    listener = TabularListener(config.message_length, config.vocab_size, len(SHAPES), len(COLORS), streams.listener)
-    store = RunStore(config.output_root, config.to_dict(), config.seed, run_name="synthetic_tabular")
+    speaker = TabularSpeaker(
+        len(objects), config.message_length, config.vocab_size, streams.speaker
+    )
+    listener = TabularListener(
+        config.message_length, config.vocab_size, len(SHAPES), len(COLORS), streams.listener
+    )
+    store = RunStore(
+        config.output_root, config.to_dict(), config.seed, run_name="synthetic_tabular"
+    )
     baseline = 0.5
 
     for episode in range(1, config.episodes + 1):
@@ -37,22 +43,43 @@ def train(config: RunConfig) -> dict:
         reward = 0.5 * (shape_probs[obj["shape_id"]] + color_probs[obj["color_id"]])
         advantage = float(reward - baseline)
         baseline += config.baseline_rate * (float(reward) - baseline)
-        speaker.update(object_id, message, policy, advantage, config.learning_rate, config.entropy_bonus)
+        speaker.update(
+            object_id, message, policy, advantage, config.learning_rate, config.entropy_bonus
+        )
         listener.observe(message, obj["shape_id"], obj["color_id"])
 
         if episode % config.log_every == 0 or episode == config.episodes:
             scores = evaluate_language(objects, speaker, listener)
-            metric_keys = ("shape_accuracy", "color_accuracy", "exact_accuracy", "message_entropy_bits",
-                           "position_entropies_bits", "shape_mutual_information_bits",
-                           "color_mutual_information_bits", "position_property_mutual_information_bits",
-                           "posdis", "object_mutual_information_bits",
-                           "active_vocabulary", "ambiguity_bits", "synonymy_bits")
-            store.log_metrics({"episode": episode, "reward": float(reward), "baseline": baseline,
-                               **{key: scores[key] for key in metric_keys}})
+            metric_keys = (
+                "shape_accuracy",
+                "color_accuracy",
+                "exact_accuracy",
+                "message_entropy_bits",
+                "position_entropies_bits",
+                "shape_mutual_information_bits",
+                "color_mutual_information_bits",
+                "position_property_mutual_information_bits",
+                "posdis",
+                "object_mutual_information_bits",
+                "active_vocabulary",
+                "ambiguity_bits",
+                "synonymy_bits",
+            )
+            store.log_metrics(
+                {
+                    "episode": episode,
+                    "reward": float(reward),
+                    "baseline": baseline,
+                    **{key: scores[key] for key in metric_keys},
+                }
+            )
 
     scores = evaluate_language(objects, speaker, listener)
-    store.save_checkpoint(speaker_logits=speaker.logits, listener_shape_counts=listener.shape_counts,
-                          listener_color_counts=listener.color_counts)
+    store.save_checkpoint(
+        speaker_logits=speaker.logits,
+        listener_shape_counts=listener.shape_counts,
+        listener_color_counts=listener.color_counts,
+    )
     store.save_predictions(
         messages=np.asarray(scores["messages"], dtype=np.int64),
         truth=np.array([[o["shape_id"], o["color_id"]] for o in objects], dtype=np.int64),
@@ -70,12 +97,14 @@ def train_neural_run(
     test_features: np.ndarray | None = None,
     test_labels: np.ndarray | None = None,
     target_cardinalities: Sequence[int] | None = None,
-    config: NeuralTrainingConfig = NeuralTrainingConfig(),
+    config: NeuralTrainingConfig | None = None,
     seed: int = 0,
     runs_dir: str | Path = "runs",
     metadata: dict | None = None,
 ) -> dict:
     """Run neural Speaker/Listener training and persist config, metrics, predictions, and checkpoint."""
+    if config is None:
+        config = NeuralTrainingConfig()
     store_cfg = {
         "run_name": run_name,
         "vocab_size": config.vocab_size,
@@ -132,7 +161,9 @@ def train_neural_run(
         y_te_2d = y_te[:, np.newaxis] if y_te.ndim == 1 else y_te
         test_eval = {
             "exact_accuracy": float(np.mean(np.all(test_preds == y_te_2d, axis=1))),
-            "per_attribute_accuracy": [float(np.mean(test_preds[:, i] == y_te_2d[:, i])) for i in range(y_te_2d.shape[1])],
+            "per_attribute_accuracy": [
+                float(np.mean(test_preds[:, i] == y_te_2d[:, i])) for i in range(y_te_2d.shape[1])
+            ],
             "messages": test_msgs,
             "preds": test_preds,
             "probs": test_probs,

@@ -35,7 +35,9 @@ class PreparedVisionData:
     explained_variance_ratio_sum: float
 
 
-def prepare_tabular_data(features: np.ndarray, labels: np.ndarray, split: DataSplit) -> PreparedTabularData:
+def prepare_tabular_data(
+    features: np.ndarray, labels: np.ndarray, split: DataSplit
+) -> PreparedTabularData:
     """Fit categorical one-hot encoding only on training rows."""
     features = np.asarray(features)
     labels = np.asarray(labels)
@@ -45,7 +47,15 @@ def prepare_tabular_data(features: np.ndarray, labels: np.ndarray, split: DataSp
     train = encoder.fit_transform(features[split.train])
     validation = encoder.transform(features[split.validation])
     test = encoder.transform(features[split.test])
-    return PreparedTabularData(encoder, train, validation, test, labels[split.train], labels[split.validation], labels[split.test])
+    return PreparedTabularData(
+        encoder,
+        train,
+        validation,
+        test,
+        labels[split.train],
+        labels[split.validation],
+        labels[split.test],
+    )
 
 
 def prepare_vision_pca_data(

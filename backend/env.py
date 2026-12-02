@@ -1,4 +1,5 @@
 """World environment: 4 shapes × 4 colours = 16 objects."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,8 +18,10 @@ class WorldObject:
     c: int  # colour index 0-3
 
     def __post_init__(self) -> None:
-        assert 0 <= self.s < NUM_SHAPES, f"shape {self.s} out of range"
-        assert 0 <= self.c < NUM_COLORS, f"colour {self.c} out of range"
+        if not 0 <= self.s < NUM_SHAPES:
+            raise ValueError(f"shape {self.s} out of range")
+        if not 0 <= self.c < NUM_COLORS:
+            raise ValueError(f"colour {self.c} out of range")
 
 
 def all_objects() -> list[WorldObject]:

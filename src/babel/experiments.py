@@ -11,9 +11,14 @@ import numpy as np
 from babel.agents.neural import NeuralTrainingConfig
 from babel.agents.tabular import TabularListener, TabularSpeaker
 from babel.baselines import fit_predict_baselines
-from babel.config import ExperimentConfig, RunConfig
+from babel.config import ExperimentConfig
 from babel.data_cards import write_data_cards
-from babel.datasets.synthetic import COLORS, SHAPES, generate_synthetic_split, generate_synthetic_world
+from babel.datasets.synthetic import (
+    COLORS,
+    SHAPES,
+    generate_synthetic_split,
+    generate_synthetic_world,
+)
 from babel.datasets.tabular import load_tabular_dataset
 from babel.datasets.vision import load_fashion_mnist
 from babel.metrics import (
@@ -24,7 +29,6 @@ from babel.metrics import (
     compute_language_metrics,
     compute_multi_attribute_metrics,
     evaluate_language,
-    positional_disentanglement,
     topographic_similarity_with_pvalue,
 )
 from babel.preprocessing import prepare_tabular_data, prepare_vision_pca_data
@@ -81,7 +85,9 @@ def _load_classification_dataset(config: ExperimentConfig) -> dict:
 
     ds = load_tabular_dataset(config.dataset, config.data_dir, download=True)
     guard_path = Path(config.splits_dir) / (
-        f"{config.dataset}-held-out.npz" if config.held_out_combinations else f"{config.dataset}.npz"
+        f"{config.dataset}-held-out.npz"
+        if config.held_out_combinations
+        else f"{config.dataset}.npz"
     )
     guard = SplitGuard(guard_path)
     if config.held_out_combinations:
@@ -105,8 +111,7 @@ def _load_classification_dataset(config: ExperimentConfig) -> dict:
         "test_x": prep.test_features,
         "test_y": prep.test_labels,
         "class_balance": {
-            ds.label_names[int(k)]: int(v)
-            for k, v in sorted(Counter(ds.labels.tolist()).items())
+            ds.label_names[int(k)]: int(v) for k, v in sorted(Counter(ds.labels.tolist()).items())
         },
         "test_class_coverage": {
             ds.label_names[int(k)]: int(v)
@@ -115,13 +120,15 @@ def _load_classification_dataset(config: ExperimentConfig) -> dict:
     }
 
 
-def _single_label_code_metrics(messages: np.ndarray, labels: np.ndarray, features: np.ndarray, seed: int = 0) -> dict:
+def _single_label_code_metrics(
+    messages: np.ndarray, labels: np.ndarray, features: np.ndarray, seed: int = 0
+) -> dict:
     msg_tuples = [tuple(int(s) for s in row) for row in messages]
     lbl_list = labels.tolist()
     h_m = _entropy(msg_tuples)
     h_o = _entropy(lbl_list)
     by_msg: dict[tuple[int, ...], list[int]] = {}
-    for m, y in zip(msg_tuples, lbl_list):
+    for m, y in zip(msg_tuples, lbl_list, strict=True):
         by_msg.setdefault(m, []).append(y)
     h_o_given_m = sum((len(ys) / len(lbl_list)) * _entropy(ys) for ys in by_msg.values())
     mi_bits = _mutual_information(msg_tuples, lbl_list)
@@ -129,9 +136,13 @@ def _single_label_code_metrics(messages: np.ndarray, labels: np.ndarray, feature
     # Cap topsim sample count for O(N^2) runtime on large datasets like Fashion-MNIST.
     if len(messages) > 350:
         idx = np.random.default_rng(seed).choice(len(messages), size=350, replace=False)
-        topsim, topsim_p = topographic_similarity_with_pvalue(messages[idx], features[idx], n_permutations=100, seed=seed)
+        topsim, topsim_p = topographic_similarity_with_pvalue(
+            messages[idx], features[idx], n_permutations=100, seed=seed
+        )
     else:
-        topsim, topsim_p = topographic_similarity_with_pvalue(messages, features, n_permutations=150, seed=seed)
+        topsim, topsim_p = topographic_similarity_with_pvalue(
+            messages, features, n_permutations=150, seed=seed
+        )
     return {
         "message_entropy_bits": float(h_m),
         "target_entropy_bits": float(h_o),
@@ -232,21 +243,30 @@ def run_rate_accuracy_experiment(config: ExperimentConfig) -> dict:
                 ),
                 seed=seed,
                 runs_dir=config.runs_dir,
-                metadata={"experiment": config.name, "dataset": data["dataset"], "split_sha256": data["split_sha256"]},
+                metadata={
+                    "experiment": config.name,
+                    "dataset": data["dataset"],
+                    "split_sha256": data["split_sha256"],
+                },
             )
             te = run_res["test_eval"]
             clf = compute_classification_metrics(
                 data["test_y"], te["preds"][:, 0], te["probs"][0], labels=all_labels
             )
-            code = _single_label_code_metrics(te["messages"], data["test_y"], data["test_x"], seed=seed)
+            code = _single_label_code_metrics(
+                te["messages"], data["test_y"], data["test_x"], seed=seed
+            )
             neural_seed_metrics.append({"seed": seed, "run_dir": run_res["run_dir"], **clf, **code})
             cm = np.asarray(clf["confusion_matrix"], dtype=np.int64)
             confusion_accum = cm if confusion_accum is None else (confusion_accum + cm)
 
             base = fit_predict_baselines(
-                data["train_x"], data["train_y"],
-                data["val_x"], data["val_y"],
-                data["test_x"], data["test_y"],
+                data["train_x"],
+                data["train_y"],
+                data["val_x"],
+                data["val_y"],
+                data["test_x"],
+                data["test_y"],
                 message_symbols=vocab_size,
                 message_length=config.message_length,
                 seed=seed,
@@ -264,8 +284,15 @@ def run_rate_accuracy_experiment(config: ExperimentConfig) -> dict:
                 baseline_seed_metrics[method].append(b_clf)
 
         metric_fields = (
-            "accuracy", "f1_macro", "precision_macro", "recall_macro", "roc_auc_ovr",
-            "mutual_information_bits", "message_entropy_bits", "active_vocabulary", "topsim",
+            "accuracy",
+            "f1_macro",
+            "precision_macro",
+            "recall_macro",
+            "roc_auc_ovr",
+            "mutual_information_bits",
+            "message_entropy_bits",
+            "active_vocabulary",
+            "topsim",
         )
         neural_agg = {
             field: _mean_ci([m[field] for m in neural_seed_metrics if m[field] is not None])
@@ -285,8 +312,14 @@ def run_rate_accuracy_experiment(config: ExperimentConfig) -> dict:
             "baselines": baselines_agg,
             "confusion_matrix_sum": confusion_accum.tolist() if confusion_accum is not None else [],
             "runs": [
-                {"seed": m["seed"], "run_dir": m["run_dir"], "accuracy": m["accuracy"], "f1_macro": m["f1_macro"],
-                 "roc_auc_ovr": m["roc_auc_ovr"], "active_vocabulary": m["active_vocabulary"]}
+                {
+                    "seed": m["seed"],
+                    "run_dir": m["run_dir"],
+                    "accuracy": m["accuracy"],
+                    "f1_macro": m["f1_macro"],
+                    "roc_auc_ovr": m["roc_auc_ovr"],
+                    "active_vocabulary": m["active_vocabulary"],
+                }
                 for m in neural_seed_metrics
             ],
         }
@@ -324,8 +357,15 @@ def _train_tabular_synthetic_heldout(
 ) -> dict:
     streams = make_random_streams(seed)
     speaker = TabularSpeaker(len(all_objs), message_length, vocab_size, streams.speaker)
-    listener = TabularListener(message_length, vocab_size, len(SHAPES), len(COLORS), streams.listener)
-    store = RunStore(runs_dir, {"vocab_size": vocab_size, "message_length": message_length, "agent": "tabular"}, seed, run_name=f"tabular_K{vocab_size}")
+    listener = TabularListener(
+        message_length, vocab_size, len(SHAPES), len(COLORS), streams.listener
+    )
+    store = RunStore(
+        runs_dir,
+        {"vocab_size": vocab_size, "message_length": message_length, "agent": "tabular"},
+        seed,
+        run_name=f"tabular_K{vocab_size}",
+    )
     baseline = 0.5
     episodes = 15_000
     for ep in range(1, episodes + 1):
@@ -340,7 +380,9 @@ def _train_tabular_synthetic_heldout(
         listener.observe(msg, obj["shape_id"], obj["color_id"])
         if ep % 3000 == 0 or ep == episodes:
             sc = evaluate_language(train_objs, speaker, listener)
-            store.log_metrics({"episode": ep, "reward": float(reward), "exact_accuracy": sc["exact_accuracy"]})
+            store.log_metrics(
+                {"episode": ep, "reward": float(reward), "exact_accuracy": sc["exact_accuracy"]}
+            )
 
     # Deterministic eval across seen train and held-out objects
     def eval_objs(objs):
@@ -359,13 +401,26 @@ def _train_tabular_synthetic_heldout(
     all_x = np.stack([o["features"] for o in all_objs])
     lang = compute_language_metrics(all_m, all_y[:, 0], all_y[:, 1])
     topsim, _ = topographic_similarity_with_pvalue(all_m, all_x, n_permutations=100, seed=seed)
-    store.save_checkpoint(speaker_logits=speaker.logits, listener_shape_counts=listener.shape_counts, listener_color_counts=listener.color_counts)
-    store.save_predictions(train_messages=tr_m, train_preds=tr_p, train_truth=tr_y, test_messages=ho_m, test_preds=ho_p, test_truth=ho_y)
+    store.save_checkpoint(
+        speaker_logits=speaker.logits,
+        listener_shape_counts=listener.shape_counts,
+        listener_color_counts=listener.color_counts,
+    )
+    store.save_predictions(
+        train_messages=tr_m,
+        train_preds=tr_p,
+        train_truth=tr_y,
+        test_messages=ho_m,
+        test_preds=ho_p,
+        test_truth=ho_y,
+    )
     return {
         "run_dir": str(store.path),
         "seen_exact_accuracy": compute_multi_attribute_metrics(tr_y, tr_p)["exact_accuracy"],
         "heldout_exact_accuracy": compute_multi_attribute_metrics(ho_y, ho_p)["exact_accuracy"],
-        "heldout_attr_accuracy": compute_multi_attribute_metrics(ho_y, ho_p)["mean_attribute_accuracy"],
+        "heldout_attr_accuracy": compute_multi_attribute_metrics(ho_y, ho_p)[
+            "mean_attribute_accuracy"
+        ],
         "posdis": lang["posdis"],
         "topsim": topsim,
         "ambiguity_bits": lang["ambiguity_bits"],
@@ -384,12 +439,18 @@ def run_grammar_experiment(config: ExperimentConfig) -> dict:
         held_pairs = config.held_out_combinations or ((2, 0),)
         split_data = generate_synthetic_split(held_out_pairs=held_pairs)
         train_x = np.stack([o["features"] for o in split_data["train_objects"]])
-        train_y = np.array([[o["shape_id"], o["color_id"]] for o in split_data["train_objects"]], dtype=np.int64)
+        train_y = np.array(
+            [[o["shape_id"], o["color_id"]] for o in split_data["train_objects"]], dtype=np.int64
+        )
         val_x, val_y = train_x, train_y
         test_x = np.stack([o["features"] for o in split_data["held_out_objects"]])
-        test_y = np.array([[o["shape_id"], o["color_id"]] for o in split_data["held_out_objects"]], dtype=np.int64)
+        test_y = np.array(
+            [[o["shape_id"], o["color_id"]] for o in split_data["held_out_objects"]], dtype=np.int64
+        )
         all_x = np.stack([o["features"] for o in split_data["objects"]])
-        all_y = np.array([[o["shape_id"], o["color_id"]] for o in split_data["objects"]], dtype=np.int64)
+        all_y = np.array(
+            [[o["shape_id"], o["color_id"]] for o in split_data["objects"]], dtype=np.int64
+        )
         cardinalities = (len(SHAPES), len(COLORS))
         split_sha = "synthetic-3x3"
         heldout_support = len(test_y)
@@ -415,7 +476,9 @@ def run_grammar_experiment(config: ExperimentConfig) -> dict:
         split_sha = split.sha256
         heldout_support = int(len(test_y))
         heldout_coverage = {
-            f"col_{c}": {str(int(k)): int(v) for k, v in sorted(Counter(test_y[:, i].tolist()).items())}
+            f"col_{c}": {
+                str(int(k)): int(v) for k, v in sorted(Counter(test_y[:, i].tolist()).items())
+            }
             for i, c in enumerate(cols)
         }
         modes = ("holistic", "structured")
@@ -464,34 +527,54 @@ def run_grammar_experiment(config: ExperimentConfig) -> dict:
                         ),
                         seed=seed,
                         runs_dir=config.runs_dir,
-                        metadata={"experiment": config.name, "dataset": config.dataset, "listener_mode": mode},
+                        metadata={
+                            "experiment": config.name,
+                            "dataset": config.dataset,
+                            "listener_mode": mode,
+                        },
                     )
-                    all_msgs = run_res["speaker"].act(np.asarray(all_x, dtype=np.float32), deterministic=True)
+                    all_msgs = run_res["speaker"].act(
+                        np.asarray(all_x, dtype=np.float32), deterministic=True
+                    )
                     lang = compute_language_metrics(all_msgs, all_y[:, 0], all_y[:, 1])
                     if len(all_msgs) > 350:
-                        idx = np.random.default_rng(seed).choice(len(all_msgs), size=350, replace=False)
-                        topsim, _ = topographic_similarity_with_pvalue(all_msgs[idx], all_x[idx], n_permutations=100, seed=seed)
+                        idx = np.random.default_rng(seed).choice(
+                            len(all_msgs), size=350, replace=False
+                        )
+                        topsim, _ = topographic_similarity_with_pvalue(
+                            all_msgs[idx], all_x[idx], n_permutations=100, seed=seed
+                        )
                     else:
-                        topsim, _ = topographic_similarity_with_pvalue(all_msgs, all_x, n_permutations=100, seed=seed)
+                        topsim, _ = topographic_similarity_with_pvalue(
+                            all_msgs, all_x, n_permutations=100, seed=seed
+                        )
                     val_m = compute_multi_attribute_metrics(val_y, run_res["val_eval"]["preds"])
                     ho_m = compute_multi_attribute_metrics(test_y, run_res["test_eval"]["preds"])
-                    seed_rows.append({
-                        "run_dir": run_res["run_dir"],
-                        "seen_exact_accuracy": val_m["exact_accuracy"],
-                        "heldout_exact_accuracy": ho_m["exact_accuracy"],
-                        "heldout_attr_accuracy": ho_m["mean_attribute_accuracy"],
-                        "posdis": lang["posdis"],
-                        "topsim": topsim,
-                        "ambiguity_bits": lang["ambiguity_bits"],
-                        "synonymy_bits": lang["synonymy_bits"],
-                        "message_entropy_bits": lang["message_entropy_bits"],
-                        "active_vocabulary": lang["active_vocabulary"],
-                    })
+                    seed_rows.append(
+                        {
+                            "run_dir": run_res["run_dir"],
+                            "seen_exact_accuracy": val_m["exact_accuracy"],
+                            "heldout_exact_accuracy": ho_m["exact_accuracy"],
+                            "heldout_attr_accuracy": ho_m["mean_attribute_accuracy"],
+                            "posdis": lang["posdis"],
+                            "topsim": topsim,
+                            "ambiguity_bits": lang["ambiguity_bits"],
+                            "synonymy_bits": lang["synonymy_bits"],
+                            "message_entropy_bits": lang["message_entropy_bits"],
+                            "active_vocabulary": lang["active_vocabulary"],
+                        }
+                    )
 
             fields = (
-                "seen_exact_accuracy", "heldout_exact_accuracy", "heldout_attr_accuracy",
-                "posdis", "topsim", "ambiguity_bits", "synonymy_bits",
-                "message_entropy_bits", "active_vocabulary",
+                "seen_exact_accuracy",
+                "heldout_exact_accuracy",
+                "heldout_attr_accuracy",
+                "posdis",
+                "topsim",
+                "ambiguity_bits",
+                "synonymy_bits",
+                "message_entropy_bits",
+                "active_vocabulary",
             )
             by_vocab[str(k)] = {
                 "vocab_size": k,
@@ -524,15 +607,19 @@ def run_dialect_experiment(config: ExperimentConfig) -> dict:
         if ds_name == "synthetic":
             world = generate_synthetic_world()
             x_tr = np.stack([o["features"] for o in world["objects"]])
-            y_tr = np.array([[o["shape_id"], o["color_id"]] for o in world["objects"]], dtype=np.int64)
+            y_tr = np.array(
+                [[o["shape_id"], o["color_id"]] for o in world["objects"]], dtype=np.int64
+            )
             x_ev, y_ev = x_tr, y_tr
             msg_len, vocab = 2, 3
             cards = (3, 3)
             epochs, bs = 600, 36
         else:
             sub_cfg = ExperimentConfig(
-                name=f"{config.name}_{ds_name}", dataset=ds_name,
-                data_dir=config.data_dir, splits_dir=config.splits_dir,
+                name=f"{config.name}_{ds_name}",
+                dataset=ds_name,
+                data_dir=config.data_dir,
+                splits_dir=config.splits_dir,
             )
             data = _load_classification_dataset(sub_cfg)
             x_tr, y_tr = data["train_x"], data["train_y"]
@@ -568,7 +655,9 @@ def run_dialect_experiment(config: ExperimentConfig) -> dict:
                 seed=seed,
                 runs_dir=config.runs_dir,
             )
-            speaker_msgs.append(res["speaker"].act(np.asarray(x_ev, dtype=np.float32), deterministic=True))
+            speaker_msgs.append(
+                res["speaker"].act(np.asarray(x_ev, dtype=np.float32), deterministic=True)
+            )
             listener_fns.append(res["listener"].predict)
 
         matrix = compute_dialect_matrix(speaker_msgs, listener_fns, y_ev, vocab_size=vocab)
@@ -623,11 +712,13 @@ def run_ablation_experiment(config: ExperimentConfig) -> dict:
             clf = compute_classification_metrics(
                 data["test_y"], res["test_eval"]["preds"][:, 0], res["test_eval"]["probs"][0]
             )
-            rows.append({
-                "accuracy": clf["accuracy"],
-                "f1_macro": clf["f1_macro"],
-                "active_vocabulary": res["test_eval"]["active_vocabulary"],
-            })
+            rows.append(
+                {
+                    "accuracy": clf["accuracy"],
+                    "f1_macro": clf["f1_macro"],
+                    "active_vocabulary": res["test_eval"]["active_vocabulary"],
+                }
+            )
         by_mode[training_mode] = {
             f: _mean_ci([r[f] for r in rows]) for f in ("accuracy", "f1_macro", "active_vocabulary")
         }

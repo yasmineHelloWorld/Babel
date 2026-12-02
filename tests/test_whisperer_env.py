@@ -1,9 +1,10 @@
 """Unit tests for backend.env — world objects and tensor encoding."""
-import numpy as np
-import torch
-import pytest
 
-from backend.env import WorldObject, all_objects, random_object, obj_to_tensor, obj_id
+import numpy as np
+import pytest
+import torch
+
+from backend.env import WorldObject, all_objects, obj_id, obj_to_tensor, random_object
 
 
 def test_all_objects_count():
@@ -21,6 +22,12 @@ def test_all_objects_valid_range():
     for o in all_objects():
         assert 0 <= o.s <= 3
         assert 0 <= o.c <= 3
+
+
+@pytest.mark.parametrize("shape,color", [(-1, 0), (0, 4)])
+def test_world_object_rejects_invalid_indices(shape, color):
+    with pytest.raises(ValueError):
+        WorldObject(s=shape, c=color)
 
 
 def test_random_object_valid():

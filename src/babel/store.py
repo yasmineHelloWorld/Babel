@@ -12,8 +12,14 @@ class RunStore:
         self.path = Path(root) / folder
         self.path.mkdir(parents=True, exist_ok=False)
         self.metrics_path = self.path / "metrics.jsonl"
-        payload = {"seed": seed, "config": config, "created_utc": datetime.now(timezone.utc).isoformat()}
-        (self.path / "config.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        payload = {
+            "seed": seed,
+            "config": config,
+            "created_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        (self.path / "config.json").write_text(
+            json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+        )
 
     def log_metrics(self, metrics: dict) -> None:
         with self.metrics_path.open("a", encoding="utf-8") as stream:

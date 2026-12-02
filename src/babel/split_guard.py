@@ -43,11 +43,21 @@ class SplitGuard:
         self.path = Path(path)
         self.metadata_path = self.path.with_suffix(".json")
 
-    def create(self, labels: np.ndarray, *, seed: int, fractions: tuple[float, float, float] = (0.7, 0.15, 0.15)) -> DataSplit:
+    def create(
+        self,
+        labels: np.ndarray,
+        *,
+        seed: int,
+        fractions: tuple[float, float, float] = (0.7, 0.15, 0.15),
+    ) -> DataSplit:
         labels = np.asarray(labels)
         if labels.ndim != 1 or len(labels) < 3:
             raise ValueError("labels must be a one-dimensional array with at least three entries")
-        if len(fractions) != 3 or any(value <= 0 for value in fractions) or not np.isclose(sum(fractions), 1.0):
+        if (
+            len(fractions) != 3
+            or any(value <= 0 for value in fractions)
+            or not np.isclose(sum(fractions), 1.0)
+        ):
             raise ValueError("fractions must be three positive values summing to 1")
         if self.path.exists() or self.metadata_path.exists():
             return self.load(labels=labels)
@@ -59,7 +69,7 @@ class SplitGuard:
             rng.shuffle(members)
             counts = _stratified_counts(len(members), fractions)
             offsets = np.cumsum((0, *counts))
-            for partition, start, end in zip(partitions, offsets[:-1], offsets[1:]):
+            for partition, start, end in zip(partitions, offsets[:-1], offsets[1:], strict=True):
                 partition.extend(int(index) for index in members[start:end])
         arrays = [np.asarray(partition, dtype=np.int64) for partition in partitions]
         for array in arrays:
@@ -68,7 +78,20 @@ class SplitGuard:
         digest = _indices_hash(*arrays)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(self.path, train=arrays[0], validation=arrays[1], test=arrays[2])
-        self.metadata_path.write_text(json.dumps({"seed": seed, "fractions": fractions, "n_samples": len(labels), "labels_sha256": _array_hash(labels), "sha256": digest}, indent=2) + "\n", encoding="utf-8")
+        self.metadata_path.write_text(
+            json.dumps(
+                {
+                    "seed": seed,
+                    "fractions": fractions,
+                    "n_samples": len(labels),
+                    "labels_sha256": _array_hash(labels),
+                    "sha256": digest,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         return DataSplit(*arrays, digest)
 
     def create_held_out_combinations(
@@ -93,20 +116,30 @@ class SplitGuard:
             raise ValueError("at least one held-out combination is required")
         if not 0 < validation_fraction < 1:
             raise ValueError("validation_fraction must be in (0, 1)")
-        pairs = [tuple(int(value) for value in features[row, columns]) for row in range(len(features))]
+        pairs = [
+            tuple(int(value) for value in features[row, columns]) for row in range(len(features))
+        ]
         test = np.asarray([i for i, pair in enumerate(pairs) if pair in held_out], dtype=np.int64)
-        seen = np.asarray([i for i, pair in enumerate(pairs) if pair not in held_out], dtype=np.int64)
+        seen = np.asarray(
+            [i for i, pair in enumerate(pairs) if pair not in held_out], dtype=np.int64
+        )
         if len(test) == 0 or len(seen) == 0:
-            raise ValueError("held_out combinations must match some rows and leave some rows for training")
+            raise ValueError(
+                "held_out combinations must match some rows and leave some rows for training"
+            )
 
         if self.path.exists() or self.metadata_path.exists():
             saved = self.load()
             metadata = json.loads(self.metadata_path.read_text(encoding="utf-8"))
-            if (metadata.get("split_type") != "held_out_combinations"
-                    or metadata.get("held_out") != sorted([list(pair) for pair in held_out])
-                    or metadata.get("columns") != list(columns)
-                    or metadata.get("features_sha256") != _array_hash(features)):
-                raise ValueError("Saved split does not match this dataset and held-out-combination configuration")
+            if (
+                metadata.get("split_type") != "held_out_combinations"
+                or metadata.get("held_out") != sorted([list(pair) for pair in held_out])
+                or metadata.get("columns") != list(columns)
+                or metadata.get("features_sha256") != _array_hash(features)
+            ):
+                raise ValueError(
+                    "Saved split does not match this dataset and held-out-combination configuration"
+                )
             return saved
 
         rng = np.random.default_rng(seed)
@@ -129,24 +162,35 @@ class SplitGuard:
         digest = _indices_hash(train, validation, test)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(self.path, train=train, validation=validation, test=test)
-        self.metadata_path.write_text(json.dumps({
-            "seed": seed,
-            "n_samples": len(features),
-            "features_sha256": _array_hash(features),
-            "sha256": digest,
-            "split_type": "held_out_combinations",
-            "held_out": sorted([list(pair) for pair in held_out]),
-            "columns": list(columns),
-            "validation_fraction": validation_fraction,
-        }, indent=2) + "\n", encoding="utf-8")
+        self.metadata_path.write_text(
+            json.dumps(
+                {
+                    "seed": seed,
+                    "n_samples": len(features),
+                    "features_sha256": _array_hash(features),
+                    "sha256": digest,
+                    "split_type": "held_out_combinations",
+                    "held_out": sorted([list(pair) for pair in held_out]),
+                    "columns": list(columns),
+                    "validation_fraction": validation_fraction,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         return DataSplit(train, validation, test, digest)
 
     def load(self, *, labels: np.ndarray | None = None) -> DataSplit:
         if not self.path.exists() or not self.metadata_path.exists():
-            raise FileNotFoundError(f"Split files do not exist: {self.path} and {self.metadata_path}")
+            raise FileNotFoundError(
+                f"Split files do not exist: {self.path} and {self.metadata_path}"
+            )
         metadata = json.loads(self.metadata_path.read_text(encoding="utf-8"))
         with np.load(self.path, allow_pickle=False) as saved:
-            arrays = [np.asarray(saved[key], dtype=np.int64) for key in ("train", "validation", "test")]
+            arrays = [
+                np.asarray(saved[key], dtype=np.int64) for key in ("train", "validation", "test")
+            ]
         n_samples = int(metadata["n_samples"])
         self._validate(*arrays, n_samples)
         actual_hash = _indices_hash(*arrays)
@@ -154,12 +198,17 @@ class SplitGuard:
             raise ValueError("Saved split indices do not match their SHA-256 metadata")
         if labels is not None and len(labels) != n_samples:
             raise ValueError("Saved split was created for a different number of samples")
-        if labels is not None and metadata.get("labels_sha256") not in (None, _array_hash(np.asarray(labels))):
+        if labels is not None and metadata.get("labels_sha256") not in (
+            None,
+            _array_hash(np.asarray(labels)),
+        ):
             raise ValueError("Saved split was created for different labels or row ordering")
         return DataSplit(*arrays, actual_hash)
 
     @staticmethod
-    def _validate(train: np.ndarray, validation: np.ndarray, test: np.ndarray, n_samples: int) -> None:
+    def _validate(
+        train: np.ndarray, validation: np.ndarray, test: np.ndarray, n_samples: int
+    ) -> None:
         arrays = (train, validation, test)
         combined = np.concatenate(arrays)
         if np.any(combined < 0) or np.any(combined >= n_samples):

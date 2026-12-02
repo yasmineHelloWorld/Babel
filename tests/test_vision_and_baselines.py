@@ -49,11 +49,15 @@ class VisionAndBaselineTests(unittest.TestCase):
             dataset = load_fashion_mnist(tmp, download=False)
             split = SplitGuard(Path(tmp) / "fmnist.npz").create(dataset.labels, seed=3)
 
-            clean = prepare_vision_pca_data(dataset.features, dataset.labels, split, n_components=8, seed=0)
+            clean = prepare_vision_pca_data(
+                dataset.features, dataset.labels, split, n_components=8, seed=0
+            )
             corrupted_features = dataset.features.copy()
             # Extreme values on test rows must have ZERO effect on scaler/PCA or train/val output!
             corrupted_features[split.test] = 9999.0
-            corrupted = prepare_vision_pca_data(corrupted_features, dataset.labels, split, n_components=8, seed=0)
+            corrupted = prepare_vision_pca_data(
+                corrupted_features, dataset.labels, split, n_components=8, seed=0
+            )
 
             np.testing.assert_allclose(clean.scaler.mean_, corrupted.scaler.mean_)
             np.testing.assert_allclose(clean.pca.components_, corrupted.pca.components_)
@@ -81,7 +85,12 @@ class VisionAndBaselineTests(unittest.TestCase):
         self.assertEqual(res.budget["code_capacity"], 4)
         self.assertLessEqual(res.budget["kmeans_clusters"], 4)
         self.assertLessEqual(res.budget["tree_actual_leaves"], 4)
-        for method in ("full_data_oracle", "full_data_oracle_mlp", "kmeans_vq", "size_limited_tree"):
+        for method in (
+            "full_data_oracle",
+            "full_data_oracle_mlp",
+            "kmeans_vq",
+            "size_limited_tree",
+        ):
             self.assertIn(method, res.predictions)
             self.assertIn(method, res.probabilities)
             metrics = compute_classification_metrics(

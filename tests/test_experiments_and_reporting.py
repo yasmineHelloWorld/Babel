@@ -15,22 +15,24 @@ class ExperimentAndReportingTests(unittest.TestCase):
             root = Path(tmp)
             manifest = root / "exp.yaml"
             manifest.write_text(
-                "\n".join([
-                    "name: test_synth",
-                    "dataset: synthetic",
-                    "message_length: 2",
-                    "vocab_sizes: [3]",
-                    "seeds: [0, 1]",
-                    "epochs: 40",
-                    "batch_size: 32",
-                    "hidden_dim: 32",
-                    "held_out_combinations: [[2, 0]]",
-                    f"data_dir: { (root / 'data').as_posix() }",
-                    f"splits_dir: { (root / 'splits').as_posix() }",
-                    f"runs_dir: { (root / 'runs').as_posix() }",
-                    "extra:",
-                    "  kind: grammar",
-                ]),
+                "\n".join(
+                    [
+                        "name: test_synth",
+                        "dataset: synthetic",
+                        "message_length: 2",
+                        "vocab_sizes: [3]",
+                        "seeds: [0, 1]",
+                        "epochs: 40",
+                        "batch_size: 32",
+                        "hidden_dim: 32",
+                        "held_out_combinations: [[2, 0]]",
+                        f"data_dir: {(root / 'data').as_posix()}",
+                        f"splits_dir: {(root / 'splits').as_posix()}",
+                        f"runs_dir: {(root / 'runs').as_posix()}",
+                        "extra:",
+                        "  kind: grammar",
+                    ]
+                ),
                 encoding="utf-8",
             )
             cfg = ExperimentConfig.from_yaml(manifest)

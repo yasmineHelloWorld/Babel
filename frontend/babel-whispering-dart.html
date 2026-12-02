@@ -247,18 +247,31 @@ function _applyRound(msg){
 }
 
 function _connect(){
-  try { _ws = new WebSocket('ws://' + (location.hostname || 'localhost') + ':8000/ws'); } catch(e){ return; }
+  var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  var host = location.host || 'localhost:8000';
+  try { _ws = new WebSocket(proto + host + '/ws'); } catch(e){ return; }
   _ws.onopen = function(){ wsReady=true; _setDot(true); };
   _ws.onclose = function(){
     wsReady=false; _wsWaiting=false; _evolveActive=false;
+    _judgePending=false;
+    _wsRound=null; _wsJudge=null; _pendingRound=null;
+    if(J.on){ J.on=false; J.wait=false; $('#tray').hidden=true; }
     _setDot(false);
     setTimeout(_connect, 3000);
   };
   _ws.onerror = function(){ _ws.close(); };
   _ws.onmessage = function(ev){
-    var msg = JSON.parse(ev.data);
+    var msg;
+    try { msg = JSON.parse(ev.data); } catch(e){ return; }
 
-    if(msg.type === 'round'){
+    if(msg.type === 'error'){
+      if(msg.code === 'rate_limited') cap('Too many commands at once. Wait a moment and try again.');
+      else if(msg.code === 'capacity_exceeded') cap('The backend is at capacity. Retrying shortly.');
+      else cap('The whispered channel hit a snag. Try that again.');
+      _wsWaiting = false;
+      if(J.on && !_wsJudge){ J.on=false; $('#tray').hidden=true; }
+
+    } else if(msg.type === 'round'){
       if(!J.on){
         if(!busy && !dart) _applyRound(msg);
         else _pendingRound = msg;
@@ -337,6 +350,7 @@ arrive = function(d){
     hud();
     setTimeout(function(){
       busy=false;
+      if(_judgePending){ beginQueuedJudge(); return; }
       if(_evolveActive && _pendingRound && !J.on){
         var p=_pendingRound; _pendingRound=null; _applyRound(p);
       }
@@ -379,21 +393,38 @@ skip = function(){
 
 /* ── Override: judge ──────────────────────────────────────────── */
 var _judgeOrig = judge;
+var _judgePending = false;
+function beginServerJudge(){
+  J={on:true, i:0, you:0, riv:0, wait:false};
+  $('#tray').hidden = true;
+  cap(EP<12 ? 'The language is still noise. Evolve it first for a fair judgment\u2026' :
+              'Judgment begins. The Speaker will send eight sealed darts. Read the runes.');
+  setTimeout(function(){
+    if(wsReady && J.on) _ws.send(JSON.stringify({cmd:'judge_start'}));
+  }, EP<12?1600:300);
+}
+function beginQueuedJudge(){
+  if(!_judgePending || busy || dart || !wsReady) return;
+  _judgePending=false;
+  beginServerJudge();
+}
 judge = function(){
   if(!wsReady){ _judgeOrig(); return; }
-  if(J.on || busy || dart) return;
+  if(J.on || _wsWaiting) return;
   aud();
+  var wasEvolving = _evolveActive;
   if(_evolveActive){
     _evolveActive=false; auto=false;
     $('#bE').firstChild.textContent='Evolve: off';
     $('#bE').classList.remove('on');
     _ws.send(JSON.stringify({cmd:'evolve',on:false}));
   }
-  J={on:true, i:0, you:0, riv:0, wait:false};
-  $('#tray').hidden = true;
-  cap(EP<12 ? 'The language is still noise. Evolve it first for a fair judgment\u2026' :
-              'Judgment begins. The Speaker will send eight sealed darts. Read the runes.');
-  setTimeout(function(){ _ws.send(JSON.stringify({cmd:'judge_start'})); }, EP<12?1600:300);
+  if(busy || dart){
+    if(wasEvolving){ _judgePending=true; return; }
+    return;
+  }
+  _judgePending=false;
+  beginServerJudge();
 };
 
 /* ── Override: judgeNext — server drives ──────────────────────── */

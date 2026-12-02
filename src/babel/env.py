@@ -11,7 +11,7 @@ class SyntheticEnvironment:
         self.rng = rng
 
     def sample(self) -> dict:
-        return self.world["objects"][int(self.rng.integers(len(self.world["objects"]))) ]
+        return self.world["objects"][int(self.rng.integers(len(self.world["objects"])))]
 
     @property
     def objects(self) -> list[dict]:

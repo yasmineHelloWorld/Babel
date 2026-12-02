@@ -17,7 +17,10 @@ from sklearn.metrics import (
 
 
 def _entropy(values) -> float:
-    counts = np.asarray(list(Counter(map(tuple, values) if np.asarray(values).ndim > 1 else values).values()), dtype=float)
+    counts = np.asarray(
+        list(Counter(map(tuple, values) if np.asarray(values).ndim > 1 else values).values()),
+        dtype=float,
+    )
     if counts.size == 0:
         return 0.0
     probabilities = counts / counts.sum()
@@ -31,7 +34,7 @@ def _mutual_information(left, right) -> float:
         raise ValueError("mutual information inputs must have equal lengths")
     if not left:
         return 0.0
-    joint = Counter(zip(left, right))
+    joint = Counter(zip(left, right, strict=True))
     left_counts, right_counts = Counter(left), Counter(right)
     total = len(left)
     result = 0.0
@@ -106,14 +109,14 @@ def compute_language_metrics(messages, shape_ids, color_ids, object_ids=None) ->
     # Ambiguity: conditional entropy of object identity given its message, in bits.
     by_message = defaultdict(list)
     by_object = defaultdict(list)
-    for message, object_id in zip(message_tuples, flat_objects):
+    for message, object_id in zip(message_tuples, flat_objects, strict=True):
         by_message[message].append(object_id)
         by_object[object_id].append(message)
-    ambiguity = sum((len(ids) / len(flat_objects)) * _entropy(ids)
-                    for ids in by_message.values())
+    ambiguity = sum((len(ids) / len(flat_objects)) * _entropy(ids) for ids in by_message.values())
     # Synonymy: conditional entropy of message given the object, in bits.
-    synonymy = sum((len(codes) / len(flat_objects)) * _entropy(codes)
-                   for codes in by_object.values())
+    synonymy = sum(
+        (len(codes) / len(flat_objects)) * _entropy(codes) for codes in by_object.values()
+    )
 
     position_mi = {}
     position_entropies = {}
@@ -158,14 +161,21 @@ def evaluate_language(objects: list[dict], speaker, listener) -> dict:
         color_correct += color_ok
         exact_correct += shape_ok * color_ok
         messages.append(message.tolist())
-        rows.append({"shape": obj["shape_id"], "color": obj["color_id"], "message": message.tolist()})
+        rows.append(
+            {"shape": obj["shape_id"], "color": obj["color_id"], "message": message.tolist()}
+        )
     total = len(objects)
     language_metrics = compute_language_metrics(
         messages, [obj["shape_id"] for obj in objects], [obj["color_id"] for obj in objects]
     )
-    return {"shape_accuracy": shape_correct / total, "color_accuracy": color_correct / total,
-            "exact_accuracy": exact_correct / total, **language_metrics,
-            "messages": messages, "assignments": rows}
+    return {
+        "shape_accuracy": shape_correct / total,
+        "color_accuracy": color_correct / total,
+        "exact_accuracy": exact_correct / total,
+        **language_metrics,
+        "messages": messages,
+        "assignments": rows,
+    }
 
 
 def topographic_similarity(messages, feature_vectors) -> float:
@@ -180,7 +190,10 @@ def topographic_similarity(messages, feature_vectors) -> float:
     for left, right in combinations(range(len(messages)), 2):
         message_distances.append(float(np.mean(messages[left] != messages[right])))
         feature_distances.append(float(np.mean(features[left] != features[right])))
-    message_ranks, feature_ranks = _average_ranks(message_distances), _average_ranks(feature_distances)
+    message_ranks, feature_ranks = (
+        _average_ranks(message_distances),
+        _average_ranks(feature_distances),
+    )
     if np.std(message_ranks) == 0 or np.std(feature_ranks) == 0:
         return 0.0
     return float(np.corrcoef(message_ranks, feature_ranks)[0, 1])
@@ -222,7 +235,9 @@ def compute_classification_metrics(
     yp = np.asarray(y_pred)
     if yt.ndim != 1 or yp.ndim != 1 or len(yt) != len(yp):
         raise ValueError("y_true and y_pred must be 1D arrays of equal length")
-    present_labels = list(labels) if labels is not None else sorted(set(yt.tolist()) | set(yp.tolist()))
+    present_labels = (
+        list(labels) if labels is not None else sorted(set(yt.tolist()) | set(yp.tolist()))
+    )
     cm = confusion_matrix(yt, yp, labels=present_labels)
     roc_auc: float | None = None
     if y_proba is not None:
@@ -233,7 +248,11 @@ def compute_classification_metrics(
                 if proba.ndim == 2 and proba.shape[1] == 2 and len(present_labels) == 2:
                     roc_auc = float(roc_auc_score(yt, proba[:, 1]))
                 elif proba.ndim == 2 and len(unique_true) == proba.shape[1]:
-                    roc_auc = float(roc_auc_score(yt, proba, multi_class="ovr", average="macro", labels=present_labels))
+                    roc_auc = float(
+                        roc_auc_score(
+                            yt, proba, multi_class="ovr", average="macro", labels=present_labels
+                        )
+                    )
                 elif proba.ndim == 1 and len(unique_true) == 2:
                     roc_auc = float(roc_auc_score(yt, proba))
             except ValueError:
@@ -241,12 +260,24 @@ def compute_classification_metrics(
 
     return {
         "accuracy": float(accuracy_score(yt, yp)),
-        "precision_macro": float(precision_score(yt, yp, labels=present_labels, average="macro", zero_division=0)),
-        "precision_weighted": float(precision_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)),
-        "recall_macro": float(recall_score(yt, yp, labels=present_labels, average="macro", zero_division=0)),
-        "recall_weighted": float(recall_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)),
-        "f1_macro": float(f1_score(yt, yp, labels=present_labels, average="macro", zero_division=0)),
-        "f1_weighted": float(f1_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)),
+        "precision_macro": float(
+            precision_score(yt, yp, labels=present_labels, average="macro", zero_division=0)
+        ),
+        "precision_weighted": float(
+            precision_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)
+        ),
+        "recall_macro": float(
+            recall_score(yt, yp, labels=present_labels, average="macro", zero_division=0)
+        ),
+        "recall_weighted": float(
+            recall_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)
+        ),
+        "f1_macro": float(
+            f1_score(yt, yp, labels=present_labels, average="macro", zero_division=0)
+        ),
+        "f1_weighted": float(
+            f1_score(yt, yp, labels=present_labels, average="weighted", zero_division=0)
+        ),
         "confusion_matrix": cm.tolist(),
         "labels": [int(v) for v in present_labels],
         "roc_auc_ovr": roc_auc,
@@ -277,7 +308,11 @@ def _align_messages_hungarian(
     n_samples, message_length = source_messages.shape
     if n_samples == 0:
         return source_messages.copy()
-    pos_perms = list(permutations(range(message_length))) if message_length <= 3 else [tuple(range(message_length))]
+    pos_perms = (
+        list(permutations(range(message_length)))
+        if message_length <= 3
+        else [tuple(range(message_length))]
+    )
     best_score = -1
     best_aligned = source_messages
     for pos_perm in pos_perms:
@@ -298,7 +333,11 @@ def _align_messages_hungarian(
     return best_aligned
 
 
-def _accuracy_from_listener(predict_fn: Callable[[np.ndarray], np.ndarray | tuple[np.ndarray, ...]], messages: np.ndarray, targets: np.ndarray) -> float:
+def _accuracy_from_listener(
+    predict_fn: Callable[[np.ndarray], np.ndarray | tuple[np.ndarray, ...]],
+    messages: np.ndarray,
+    targets: np.ndarray,
+) -> float:
     preds = predict_fn(messages)
     if isinstance(preds, tuple):
         pred_ids = np.column_stack([np.argmax(head, axis=-1) for head in preds])
@@ -324,7 +363,9 @@ def compute_dialect_matrix(
     """Evaluate N x N cross-play compatibility A_ij = Acc(S_i -> L_j), raw and Hungarian-aligned."""
     n_agents = len(speaker_messages)
     if n_agents != len(listener_predict_fns) or n_agents < 2:
-        raise ValueError("Need at least two matched speaker message arrays and listener predict functions")
+        raise ValueError(
+            "Need at least two matched speaker message arrays and listener predict functions"
+        )
     msgs_list = [np.asarray(m, dtype=np.int64) for m in speaker_messages]
     target_arr = np.asarray(targets)
     k = vocab_size or (max(int(m.max()) for m in msgs_list) + 1)
@@ -333,12 +374,16 @@ def compute_dialect_matrix(
     aligned_matrix = np.zeros((n_agents, n_agents), dtype=np.float64)
     for i in range(n_agents):
         for j in range(n_agents):
-            raw_matrix[i, j] = _accuracy_from_listener(listener_predict_fns[j], msgs_list[i], target_arr)
+            raw_matrix[i, j] = _accuracy_from_listener(
+                listener_predict_fns[j], msgs_list[i], target_arr
+            )
             if i == j:
                 aligned_matrix[i, j] = raw_matrix[i, j]
             else:
                 remapped = _align_messages_hungarian(msgs_list[i], msgs_list[j], k)
-                aligned_matrix[i, j] = _accuracy_from_listener(listener_predict_fns[j], remapped, target_arr)
+                aligned_matrix[i, j] = _accuracy_from_listener(
+                    listener_predict_fns[j], remapped, target_arr
+                )
 
     off_diag_mask = ~np.eye(n_agents, dtype=bool)
     return {

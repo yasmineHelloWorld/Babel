@@ -45,8 +45,9 @@ class TabularSpeakerTests(unittest.TestCase):
         probabilities = speaker.probabilities(0)
         before = probabilities.copy()
 
-        speaker.update(0, message, probabilities, advantage=1.0,
-                       learning_rate=0.2, entropy_bonus=0.0)
+        speaker.update(
+            0, message, probabilities, advantage=1.0, learning_rate=0.2, entropy_bonus=0.0
+        )
         after = speaker.probabilities(0)
 
         for position, symbol in enumerate(message):
@@ -60,8 +61,9 @@ class TabularSpeakerTests(unittest.TestCase):
         message = np.array([0, 0])
         probabilities = speaker.probabilities(0)
 
-        speaker.update(0, message, probabilities, advantage=0.0,
-                       learning_rate=0.2, entropy_bonus=1.0)
+        speaker.update(
+            0, message, probabilities, advantage=0.0, learning_rate=0.2, entropy_bonus=1.0
+        )
         after = speaker.probabilities(0)[0]
 
         self.assertLess(after.max() - after.min(), before.max() - before.min())

@@ -49,7 +49,9 @@ class TabularConfig:
 
     def validate(self) -> None:
         if self.dataset not in {"congressional_voting_records", "car_evaluation", "wine"}:
-            raise ValueError("dataset must be 'congressional_voting_records', 'car_evaluation', or 'wine'")
+            raise ValueError(
+                "dataset must be 'congressional_voting_records', 'car_evaluation', or 'wine'"
+            )
         if any(len(pair) != 2 for pair in self.held_out_combinations):
             raise ValueError("each held-out combination must contain two integer-coded values")
         if len(self.held_out_columns) != 2 or min(self.held_out_columns) < 0:
@@ -62,7 +64,9 @@ class TabularConfig:
     def from_dict(cls, values: dict) -> "TabularConfig":
         normalized = dict(values)
         if "held_out_combinations" in normalized:
-            normalized["held_out_combinations"] = tuple(tuple(pair) for pair in normalized["held_out_combinations"])
+            normalized["held_out_combinations"] = tuple(
+                tuple(pair) for pair in normalized["held_out_combinations"]
+            )
         if "held_out_columns" in normalized:
             normalized["held_out_columns"] = tuple(normalized["held_out_columns"])
         return cls(**normalized)
@@ -126,7 +130,9 @@ class ExperimentConfig:
             if key in normalized:
                 normalized[key] = tuple(int(v) for v in normalized[key])
         if "held_out_combinations" in normalized:
-            normalized["held_out_combinations"] = tuple(tuple(int(x) for x in pair) for pair in normalized["held_out_combinations"])
+            normalized["held_out_combinations"] = tuple(
+                tuple(int(x) for x in pair) for pair in normalized["held_out_combinations"]
+            )
         if "held_out_columns" in normalized:
             normalized["held_out_columns"] = tuple(int(v) for v in normalized["held_out_columns"])
         return cls(**normalized)

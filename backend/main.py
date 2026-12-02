@@ -1,31 +1,102 @@
-"""FastAPI application – WebSocket /ws + static file serving.
+"""FastAPI application: WebSocket /ws, health checks, metrics, and the UI."""
 
-Run:  uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
-"""
 from __future__ import annotations
 
 import asyncio
-import json
+import contextvars
+import functools
 import logging
+import sysconfig
+import threading
+import time
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from .config import Settings, get_settings
+from .observability import (
+    ERRORS,
+    WS_CONNECTIONS_ACTIVE,
+    WS_CONNECTIONS_TOTAL,
+    bind_request_id,
+    configure_logging,
+    configure_tracing,
+    get_request_id,
+    http_observability_middleware,
+    metrics_content_type,
+    metrics_payload,
+    record_training,
+    record_ws_command,
+    reset_request_id,
+    shutdown_tracing,
+    tracer_span,
+)
+from .rate_limit import SlidingWindowRateLimiter
 from .trainer import BabelTrainer, TrainStats
+from .validation import (
+    CommandValidationError,
+    EvolveCommand,
+    JudgeAnswerCommand,
+    JudgeStartCommand,
+    ResetCommand,
+    SkipCommand,
+    WhisperCommand,
+    parse_command,
+)
 
 log = logging.getLogger(__name__)
 
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
+INDEX_FILE = FRONTEND_DIR / "babel-whispering-dart.html"
+if not INDEX_FILE.is_file():
+    INDEX_FILE = Path(sysconfig.get_path("data")) / "frontend" / INDEX_FILE.name
+settings: Settings = get_settings()
 
-app = FastAPI(title="Babel – emergent symbolic communication", version="1.0")
+_ws_active = 0
+_ws_slots = threading.Lock()
+_tracer_provider = None
 
 
-# ── Static files ──────────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global _tracer_provider
+    configure_logging(settings)
+    _tracer_provider = configure_tracing(settings)
+    log.info("Babel backend starting", extra={"component": "startup"})
+    try:
+        yield
+    finally:
+        shutdown_tracing(_tracer_provider)
+        log.info("Babel backend stopped", extra={"component": "shutdown"})
+
+
+app = FastAPI(
+    title="Babel - emergent symbolic communication",
+    version=settings.app_version,
+    lifespan=lifespan,
+)
+
+if settings.allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.allowed_origins),
+        allow_methods=["GET"],
+        allow_headers=["X-Request-ID", "Content-Type"],
+    )
+
+
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    request.app.state.settings = settings
+    return await http_observability_middleware(request, call_next)
+
 
 @app.get("/")
 async def index() -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "babel-whispering-dart.html")
+    return FileResponse(INDEX_FILE)
 
 
 @app.get("/health")
@@ -33,120 +104,288 @@ async def health() -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
-# ── Message builders ─────────────────────────────────────────────────────────
+@app.get("/health/live")
+async def live() -> JSONResponse:
+    return JSONResponse({"status": "ok", "version": settings.app_version})
 
-def _stats_msg(s: TrainStats) -> dict:
+
+@app.get("/health/ready")
+async def ready() -> JSONResponse:
+    checks = {
+        "frontend": INDEX_FILE.is_file(),
+        "models": not settings.readiness_require_models
+        or (_module_available("torch") and _module_available("numpy")),
+        "logging": logging.getLogger().handlers != [],
+    }
+    status = "ok" if all(checks.values()) else "degraded"
+    code = 200 if all(checks.values()) else 503
+    return JSONResponse(
+        {"status": status, "environment": settings.environment, "checks": checks},
+        status_code=code,
+    )
+
+
+@app.get("/health/dependencies")
+async def dependencies() -> JSONResponse:
+    checks = {
+        "torch": _module_available("torch"),
+        "numpy": _module_available("numpy"),
+        "prometheus_client": _module_available("prometheus_client"),
+        "frontend": INDEX_FILE.is_file(),
+    }
+    status = "ok" if all(checks.values()) else "degraded"
+    code = 200 if all(checks.values()) else 503
+    return JSONResponse({"status": status, "checks": checks}, status_code=code)
+
+
+@app.get("/metrics")
+async def metrics() -> Response:
+    return Response(
+        content=metrics_payload(),
+        headers={"Content-Type": metrics_content_type()},
+    )
+
+
+def _module_available(name: str) -> bool:
+    try:
+        __import__(name)
+        return True
+    except ImportError:
+        return False
+
+
+def _stats_msg(stats: TrainStats) -> dict:
     return {
-        "type":         "stats",
-        "epoch":        s.epoch,
-        "listener_acc": s.listener_acc,
-        "rival_acc":    s.rival_acc,
-        "consistency":  s.consistency,
-        "entropy":      s.entropy,
-        "topsim":       s.topsim,
-        "lexicon":      s.lexicon,
+        "type": "stats",
+        "epoch": stats.epoch,
+        "listener_acc": stats.listener_acc,
+        "rival_acc": stats.rival_acc,
+        "consistency": stats.consistency,
+        "entropy": stats.entropy,
+        "topsim": stats.topsim,
+        "lexicon": stats.lexicon,
     }
 
 
-def _round_msg(r: dict) -> dict:
-    return {"type": "round", **r}
+def _round_msg(round_data: dict) -> dict:
+    return {"type": "round", **round_data}
 
 
-# ── WebSocket endpoint ────────────────────────────────────────────────────────
+def _error_msg(code: str, message: str) -> dict:
+    return {
+        "type": "error",
+        "code": code,
+        "message": message,
+        "request_id": get_request_id(),
+    }
+
+
+def _acquire_slot() -> bool:
+    global _ws_active
+    with _ws_slots:
+        if _ws_active >= settings.max_ws_connections:
+            return False
+        _ws_active += 1
+        WS_CONNECTIONS_ACTIVE.set(_ws_active)
+        return True
+
+
+def _release_slot() -> None:
+    global _ws_active
+    with _ws_slots:
+        _ws_active = max(0, _ws_active - 1)
+        WS_CONNECTIONS_ACTIVE.set(_ws_active)
+
 
 @app.websocket("/ws")
 async def ws_endpoint(websocket: WebSocket) -> None:
-    await websocket.accept()
-    trainer = BabelTrainer(seed=42)
+    origin = websocket.headers.get("origin")
+    if settings.allowed_origins and origin not in settings.allowed_origins:
+        WS_CONNECTIONS_TOTAL.labels(outcome="rejected").inc()
+        await websocket.close(code=1008, reason="origin not allowed")
+        return
+
+    if not _acquire_slot():
+        WS_CONNECTIONS_TOTAL.labels(outcome="rejected").inc()
+        await websocket.accept()
+        await websocket.send_json(_error_msg("capacity_exceeded", "too many active sessions"))
+        await websocket.close(code=1013, reason="try again later")
+        return
+
+    WS_CONNECTIONS_TOTAL.labels(outcome="accepted").inc()
+    loop = asyncio.get_running_loop()
+    _, request_token = bind_request_id(websocket.headers.get("x-request-id"))
+    trainer: BabelTrainer | None = None
     evolve_task: asyncio.Task | None = None
-    send_lock = asyncio.Lock()
-    loop = asyncio.get_event_loop()
+    limiter = SlidingWindowRateLimiter(
+        settings.ws_rate_limit_messages, settings.ws_rate_limit_window_seconds
+    )
 
     async def safe_send(payload: dict) -> None:
-        async with send_lock:
-            try:
-                await websocket.send_json(payload)
-            except Exception:
-                pass
+        try:
+            await websocket.send_json(payload)
+        except Exception as exc:
+            log.debug(
+                "WebSocket send failed",
+                extra={"component": "ws", "error": type(exc).__name__},
+            )
 
-    async def _evolve_loop() -> None:
-        """Train one step, sample one round, push both to client, repeat."""
+    async def run_blocking(func, *args):
+        context = contextvars.copy_context()
+        operation = functools.partial(func, *args)
+        future = loop.run_in_executor(None, context.run, operation)
+        return await asyncio.wait_for(future, timeout=settings.operation_timeout_seconds)
+
+    async def stop_evolve() -> None:
+        nonlocal evolve_task
+        task = evolve_task
+        evolve_task = None
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    async def evolve_loop() -> None:
         while True:
-            stats = await loop.run_in_executor(None, trainer.train_step)
-            rnd   = await loop.run_in_executor(None, trainer.sample_round)
-            await safe_send(_round_msg(rnd))
+            started = time.perf_counter()
+            try:
+                stats = await run_blocking(trainer.train_step)
+                elapsed = time.perf_counter() - started
+                record_training(stats, elapsed)
+                round_data = await run_blocking(trainer.sample_round)
+            except asyncio.CancelledError:
+                raise
+            except asyncio.TimeoutError:
+                ERRORS.labels(component="evolve", error="timeout").inc()
+                await safe_send(_error_msg("operation_timeout", "training timed out"))
+                return
+            except Exception as exc:
+                ERRORS.labels(component="evolve", error=type(exc).__name__).inc()
+                log.exception("Evolve loop failed", extra={"component": "evolve"})
+                await safe_send(_error_msg("internal_error", "training failed"))
+                return
+            await safe_send(_round_msg(round_data))
             await safe_send(_stats_msg(stats))
-            await asyncio.sleep(0.08)   # ≈ 12 visible rounds / sec max
+            await asyncio.sleep(0.08)
+
+    async def dispatch(command) -> None:
+        nonlocal evolve_task
+        if isinstance(command, WhisperCommand):
+            started = time.perf_counter()
+            stats = await run_blocking(trainer.train_step)
+            record_training(stats, time.perf_counter() - started)
+            round_data = await run_blocking(trainer.sample_round)
+            await safe_send(_round_msg(round_data))
+            await safe_send(_stats_msg(stats))
+
+        elif isinstance(command, EvolveCommand):
+            if command.on:
+                if evolve_task is None or evolve_task.done():
+                    evolve_task = asyncio.create_task(evolve_loop())
+            else:
+                await stop_evolve()
+
+        elif isinstance(command, SkipCommand):
+            started = time.perf_counter()
+            stats = await run_blocking(trainer.skip, command.n)
+            record_training(stats, time.perf_counter() - started, steps=command.n)
+            await safe_send(_stats_msg(stats))
+
+        elif isinstance(command, JudgeStartCommand):
+            await stop_evolve()
+            first_round = await run_blocking(trainer.start_judge)
+            await safe_send(first_round)
+
+        elif isinstance(command, JudgeAnswerCommand):
+            result = await run_blocking(trainer.answer_judge, command.index)
+            await safe_send(result)
+            if not result["finished"]:
+                await asyncio.sleep(0.1)
+                next_round = await run_blocking(trainer.judge_next_round)
+                if next_round:
+                    await safe_send(next_round)
+
+        elif isinstance(command, ResetCommand):
+            await stop_evolve()
+            await run_blocking(trainer.reset, command.seed)
+            stats = await run_blocking(trainer.current_stats)
+            await safe_send(_stats_msg(stats))
 
     try:
+        await websocket.accept()
+        trainer = await loop.run_in_executor(
+            None,
+            functools.partial(
+                BabelTrainer,
+                seed=settings.seed,
+                log_dir=settings.log_dir,
+            ),
+        )
+        log.info(
+            "WebSocket connected",
+            extra={"component": "ws", "outcome": "accepted"},
+        )
+
         while True:
-            # Short timeout so we keep serving the evolve loop while still
-            # being able to receive incoming commands promptly.
             try:
-                raw = await asyncio.wait_for(websocket.receive_text(), timeout=0.05)
+                raw = await websocket.receive_text()
+            except WebSocketDisconnect:
+                break
+
+            command_name = "<invalid>"
+            started = time.perf_counter()
+            try:
+                allowed, retry_after = limiter.allow()
+                if not allowed:
+                    ERRORS.labels(component="ws", error="rate_limited").inc()
+                    record_ws_command("<rate_limited>", "rejected", time.perf_counter() - started)
+                    await safe_send(
+                        {
+                            "type": "error",
+                            "code": "rate_limited",
+                            "message": "too many commands",
+                            "retry_after": round(retry_after, 3),
+                        }
+                    )
+                    continue
+
+                command = parse_command(
+                    raw,
+                    max_bytes=settings.max_ws_message_bytes,
+                    max_skip_steps=settings.max_skip_steps,
+                )
+                command_name = command.cmd
+                with tracer_span("ws.command", {"babel.command": command_name}):
+                    await dispatch(command)
+                record_ws_command(command_name, "ok", time.perf_counter() - started)
+
+            except CommandValidationError as exc:
+                ERRORS.labels(component="ws", error=exc.code).inc()
+                record_ws_command(command_name, "rejected", time.perf_counter() - started)
+                await safe_send(_error_msg(exc.code, str(exc)))
             except asyncio.TimeoutError:
-                continue
-
-            data = json.loads(raw)
-            cmd  = data.get("cmd", "")
-
-            # ── whisper ───────────────────────────────────────────────────
-            if cmd == "whisper":
-                stats = await loop.run_in_executor(None, trainer.train_step)
-                rnd   = await loop.run_in_executor(None, trainer.sample_round)
-                await safe_send(_round_msg(rnd))
-                await safe_send(_stats_msg(stats))
-
-            # ── evolve ────────────────────────────────────────────────────
-            elif cmd == "evolve":
-                on = bool(data.get("on", False))
-                if on and evolve_task is None:
-                    evolve_task = asyncio.create_task(_evolve_loop())
-                elif not on and evolve_task is not None:
-                    evolve_task.cancel()
-                    evolve_task = None
-
-            # ── skip ──────────────────────────────────────────────────────
-            elif cmd == "skip":
-                n = int(data.get("n", 25))
-                stats = await loop.run_in_executor(None, lambda: trainer.skip(n))
-                await safe_send(_stats_msg(stats))
-
-            # ── judge_start ───────────────────────────────────────────────
-            elif cmd == "judge_start":
-                if evolve_task is not None:
-                    evolve_task.cancel()
-                    evolve_task = None
-                first_round = await loop.run_in_executor(None, trainer.start_judge)
-                await safe_send(first_round)
-
-            # ── judge_answer ──────────────────────────────────────────────
-            elif cmd == "judge_answer":
-                idx    = int(data.get("index", 0))
-                result = await loop.run_in_executor(None, trainer.answer_judge, idx)
-                await safe_send(result)
-                # Automatically advance to the next round if session not finished
-                if not result["finished"]:
-                    await asyncio.sleep(0.1)
-                    nxt = await loop.run_in_executor(None, trainer.judge_next_round)
-                    if nxt:
-                        await safe_send(nxt)
-
-            # ── reset ─────────────────────────────────────────────────────
-            elif cmd == "reset":
-                seed = int(data.get("seed", 42))
-                if evolve_task is not None:
-                    evolve_task.cancel()
-                    evolve_task = None
-                await loop.run_in_executor(None, lambda: trainer.reset(seed=seed))
-                stats = trainer._make_stats()
-                await safe_send(_stats_msg(stats))
+                ERRORS.labels(component="ws", error="timeout").inc()
+                record_ws_command(command_name, "timeout", time.perf_counter() - started)
+                await safe_send(_error_msg("operation_timeout", "operation timed out"))
+            except Exception as exc:
+                ERRORS.labels(component="ws", error=type(exc).__name__).inc()
+                record_ws_command(command_name, "error", time.perf_counter() - started)
+                log.exception(
+                    "WebSocket command failed",
+                    extra={"component": "ws", "command": command_name},
+                )
+                await safe_send(_error_msg("internal_error", "command failed"))
 
     except WebSocketDisconnect:
-        log.info("Client disconnected.")
-    except Exception as exc:
-        log.exception("WebSocket error: %s", exc)
+        log.info("WebSocket disconnected", extra={"component": "ws", "outcome": "closed"})
+    except Exception:
+        log.exception("WebSocket endpoint failed", extra={"component": "ws"})
     finally:
-        if evolve_task is not None:
-            evolve_task.cancel()
-        trainer._logfile.close()
+        await stop_evolve()
+        if trainer is not None:
+            try:
+                await loop.run_in_executor(None, trainer.close)
+            except Exception:
+                log.exception("Failed to close trainer", extra={"component": "ws"})
+        _release_slot()
+        reset_request_id(request_token)

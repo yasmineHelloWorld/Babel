@@ -48,7 +48,7 @@ def _read_idx_images(path: Path) -> np.ndarray:
             raise ValueError(f"Unexpected IDX image magic number {magic} in {path}")
         buf = stream.read(count * rows * cols)
     arr = np.frombuffer(buf, dtype=np.uint8).reshape(count, rows * cols)
-    return (arr.astype(np.float32) / 255.0)
+    return arr.astype(np.float32) / 255.0
 
 
 def _read_idx_labels(path: Path) -> np.ndarray:
@@ -76,7 +76,8 @@ def load_fashion_mnist(
                 raise FileNotFoundError(f"Fashion-MNIST file not found: {target}")
             url = f"{FASHION_MNIST_BASE_URL}/{filename}"
             try:
-                with urlopen(url, timeout=60) as response:
+                # The URL is formed only from a fixed HTTPS origin and known filenames.
+                with urlopen(url, timeout=60) as response:  # nosec B310
                     target.write_bytes(response.read())
             except Exception:
                 target.unlink(missing_ok=True)

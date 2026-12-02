@@ -1,0 +1,24 @@
+services:
+  babel:
+    build: .
+    image: babel-backend:local
+    env_file:
+      - .env
+    environment:
+      BABEL_HOST: 0.0.0.0
+      BABEL_ENV: ${BABEL_ENV:-development}
+      BABEL_LOG_DIR: /app/runs
+    ports:
+      - "${BABEL_PORT:-8000}:8000"
+    volumes:
+      - babel-runs:/app/runs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+volumes:
+  babel-runs:

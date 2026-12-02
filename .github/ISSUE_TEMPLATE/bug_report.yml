@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible defect in Babel
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include the observed behavior and the behavior you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: 1. Start the backend...\n2. Send...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Babel version and Python version
+    validations:
+      required: true

@@ -1,0 +1,9 @@
+{"epoch": 1, "listener_acc": 0.078125, "rival_acc": 0.078125, "entropy": 2.758431911468506, "topsim": 0.07387672502724008, "consistency": 0.11266032978892326}
+{"epoch": 2, "listener_acc": 0.0546875, "rival_acc": 0.0625, "entropy": 2.7573938369750977, "topsim": 0.3211144314951884, "consistency": 0.08560614660382271}
+{"epoch": 3, "listener_acc": 0.052083333333333336, "rival_acc": 0.078125, "entropy": 2.7558796405792236, "topsim": 0.1375950301246998, "consistency": 0.07431190880015492}
+{"epoch": 4, "listener_acc": 0.0703125, "rival_acc": 0.07421875, "entropy": 2.7558658123016357, "topsim": 0.1967429518925125, "consistency": 0.07009021984413266}
+{"epoch": 5, "listener_acc": 0.06875, "rival_acc": 0.059375, "entropy": 2.753412961959839, "topsim": 0.14027806499597148, "consistency": 0.08097245031967759}
+{"epoch": 6, "listener_acc": 0.06510416666666667, "rival_acc": 0.0625, "entropy": 2.7539329528808594, "topsim": 0.04674042795623607, "consistency": 0.07756875175982714}
+{"epoch": 7, "listener_acc": 0.06919642857142858, "rival_acc": 0.060267857142857144, "entropy": 2.7506747245788574, "topsim": 0.02384108051496947, "consistency": 0.07461135601624846}
+{"epoch": 8, "listener_acc": 0.07421875, "rival_acc": 0.064453125, "entropy": 2.747581720352173, "topsim": -0.004116376733021457, "consistency": 0.06756161898374557}
+{"epoch": 9, "listener_acc": 0.06770833333333333, "rival_acc": 0.059027777777777776, "entropy": 2.7478017807006836, "topsim": 0.04718987783500242, "consistency": 0.07301416713744402}

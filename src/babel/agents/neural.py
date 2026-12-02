@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import torch
@@ -93,7 +93,10 @@ class NeuralSpeaker(nn.Module):
                 actions = torch.argmax(logits, dim=-1)
             else:
                 actions = torch.stack(
-                    [Categorical(logits=logits[:, pos, :]).sample() for pos in range(self.message_length)],
+                    [
+                        Categorical(logits=logits[:, pos, :]).sample()
+                        for pos in range(self.message_length)
+                    ],
                     dim=1,
                 )
             result = actions.cpu().numpy().astype(np.int64)
@@ -153,7 +156,9 @@ class NeuralListener(nn.Module):
             # memorization so compositional messages generalize to unseen combinations.
             self.position_projections = nn.ModuleList(
                 [
-                    nn.ModuleList([nn.Linear(self.embed_dim, card) for card in self.target_cardinalities])
+                    nn.ModuleList(
+                        [nn.Linear(self.embed_dim, card) for card in self.target_cardinalities]
+                    )
                     for _ in range(self.message_length)
                 ]
             )
@@ -163,11 +168,15 @@ class NeuralListener(nn.Module):
         if messages.dtype not in (torch.int8, torch.int16, torch.int32, torch.int64, torch.uint8):
             raise TypeError(f"Listener requires integer message IDs, got {messages.dtype}")
         if messages.ndim != 2 or messages.shape[1] != self.message_length:
-            raise ValueError(f"Expected message shape (batch, {self.message_length}), got {tuple(messages.shape)}")
+            raise ValueError(
+                f"Expected message shape (batch, {self.message_length}), got {tuple(messages.shape)}"
+            )
         if torch.any(messages < 0) or torch.any(messages >= self.vocab_size):
             raise ValueError(f"Message IDs must be in [0, {self.vocab_size - 1}]")
 
-        pos_embeds = [self.embeddings[pos](messages[:, pos].long()) for pos in range(self.message_length)]
+        pos_embeds = [
+            self.embeddings[pos](messages[:, pos].long()) for pos in range(self.message_length)
+        ]
         if self.mode == "holistic":
             joined = torch.cat(pos_embeds, dim=-1)
             hidden = self.decoder_trunk(joined)
@@ -259,17 +268,21 @@ def train_neural_agents(
     val_features: np.ndarray | None = None,
     val_labels: np.ndarray | None = None,
     target_cardinalities: Sequence[int] | None = None,
-    config: NeuralTrainingConfig = NeuralTrainingConfig(),
+    config: NeuralTrainingConfig | None = None,
     seed: int = 0,
     metrics_callback=None,
 ) -> dict:
     """Train NeuralSpeaker and NeuralListener with hybrid_ce or both_reinforce."""
+    if config is None:
+        config = NeuralTrainingConfig()
     if config.training_mode not in {"hybrid_ce", "both_reinforce"}:
         raise ValueError("training_mode must be 'hybrid_ce' or 'both_reinforce'")
     x_train = np.asarray(train_features, dtype=np.float32)
     y_train = _normalize_targets(train_labels)
     if target_cardinalities is None:
-        target_cardinalities = tuple(int(y_train[:, col].max() + 1) for col in range(y_train.shape[1]))
+        target_cardinalities = tuple(
+            int(y_train[:, col].max() + 1) for col in range(y_train.shape[1])
+        )
 
     streams = np.random.SeedSequence(seed).spawn(3)
     env_rng = np.random.default_rng(streams[0])
@@ -336,7 +349,9 @@ def train_neural_agents(
 
                 with torch.no_grad():
                     per_attr_prob = [
-                        F.softmax(logits, dim=-1).gather(1, yb[:, attr_idx : attr_idx + 1]).squeeze(1)
+                        F.softmax(logits, dim=-1)
+                        .gather(1, yb[:, attr_idx : attr_idx + 1])
+                        .squeeze(1)
                         for attr_idx, logits in enumerate(logits_list)
                     ]
                     reward = torch.stack(per_attr_prob, dim=1).mean(dim=1)
@@ -350,7 +365,10 @@ def train_neural_agents(
                     hit = (pred_action == yb[:, attr_idx]).to(torch.float32)
                     lst_hits.append(hit)
                     attr_adv = hit - hit.mean().detach()
-                    lst_terms.append(attr_adv * dist.log_prob(pred_action) + config.listener_entropy_bonus * (1.0 - 0.75 * progress) * dist.entropy())
+                    lst_terms.append(
+                        attr_adv * dist.log_prob(pred_action)
+                        + config.listener_entropy_bonus * (1.0 - 0.75 * progress) * dist.entropy()
+                    )
                 reward = torch.stack(lst_hits, dim=1).mean(dim=1)
                 listener_loss = -torch.stack(lst_terms, dim=1).mean()
                 listener_opt.zero_grad()
@@ -400,7 +418,9 @@ def train_neural_agents(
     return result
 
 
-def save_neural_checkpoint(path: str | Path, speaker: NeuralSpeaker, listener: NeuralListener) -> Path:
+def save_neural_checkpoint(
+    path: str | Path, speaker: NeuralSpeaker, listener: NeuralListener
+) -> Path:
     """Save neural agent state dicts and architecture metadata."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
