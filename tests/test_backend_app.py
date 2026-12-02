@@ -41,6 +41,11 @@ def test_index_serves_frontend(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "Babel" in response.text
+    assert 'href="/game"' in response.text
+
+    game = client.get("/game")
+    assert game.status_code == 200
+    assert "the whispering dart" in game.text
 
 
 @pytest.mark.integration

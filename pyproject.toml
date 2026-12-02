@@ -52,7 +52,7 @@ include = ["babel*", "backend*"]
 exclude = ["tests*", "runs*", "data*"]
 
 [tool.setuptools.data-files]
-frontend = ["frontend/babel-whispering-dart.html"]
+frontend = ["frontend/intro.html", "frontend/babel-whispering-dart.html", "frontend/finale.html"]
 
 [tool.pytest.ini_options]
 markers = [

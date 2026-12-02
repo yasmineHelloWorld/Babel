@@ -50,6 +50,7 @@ kbd{float:right;font:600 11px 'Pixelify Sans',monospace;color:#9d9ad8;border:1px
  <div class="tt"><h1>Babel<span>/</span>the whispering dart</h1><p>Two figures with no shared tongue pass sealed runes across black water. Watch a language form, then be judged against the rival.</p></div>
  <div class="lb" style="left:16.9%">The Speaker</div><div class="lb" style="left:77.5%">The Listener</div><div class="lb" style="left:88.1%">The Rival</div>
  <div class="hint">Click the moon, the water, the figures, the sky.</div>
+ <a href="/" title="Replay intro story" style="position:absolute;top:6px;right:20px;z-index:9;font-size:11px;line-height:1;padding:3px 7px;background:#0b0a24d9;border:1px solid var(--pk);color:#cfc8f5;text-decoration:none">? Story</a>
  <div id="ws-dot" title="Backend disconnected" style="position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#ff4444;z-index:9;box-shadow:0 0 6px #ff4444;transition:background .4s,box-shadow .4s"></div>
 </div>
 <div class="cap" id="cap">Press Whisper. The Speaker will send a sealed dart across the black water.</div>
@@ -127,20 +128,20 @@ function arrive(d){spark(d.x1,d.y1,24,'#ffd23f',1.4,.9);spark(d.x1,d.y1,12,'#7ff
   cap(a?'The Listener understood the whisper.':'The Listener missed the meaning.');hud();setTimeout(()=>busy=false,fast?120:500)},fast?220:800)}
 function skip(){if(busy||dart||J.on)return;aud();for(let i=0;i<25;i++){EP++;emit(newObj());const q=.25+.72*cons()*kL(),r=.3+.4*kR();push(hist.l,Math.random()<q*q);push(hist.r,Math.random()<r*r)}
  for(let i=0;i<5;i++)RP.push({x:WL+10+rnd(WR-WL-20),y:GY+8+rnd(40),r:1,l:1});flashA=.5;shake=.8;moonP=1;tone(120,1.4,'sine',.15,3);cap('Twenty-five epochs pass in a breath. The runes settle.');hud()}
-function judge(){if(J.on||busy||dart)return;aud();auto=false;$('#bE').firstChild.textContent='Evolve: off';$('#bE').classList.remove('on');J={on:true,i:0,you:0,riv:0,wait:false};
+function judge(){if(J.on||busy||dart)return;aud();auto=false;$('#bE').firstChild.textContent='Evolve: off';$('#bE').classList.remove('on');J={on:true,i:0,you:0,riv:0,wait:false,answers:[]};
  if(EP<12)cap('The language is still noise. Evolve it first for a fair judgment…');setTimeout(judgeNext,EP<12?1600:300)}
 function judgeNext(){if(J.i>=8){verdict();return}J.i++;const o=newObj();J.o=o;const runes=emit(o);ent.sp.sign={mode:'q'};ent.li.sign={mode:'none'};ent.rv.sign={mode:'q'};
  $('#tray').hidden=true;cap(`Judgment ${J.i} of 8: the dart carries two runes. Read them against the Lexicon.`);hud();launch({o,runes},false,(ent.li.x+ent.rv.x)/2)}
 function showTray(){const o=J.o,op=[o];while(op.length<4){const n=newObj();if(!op.some(x=>x.s==n.s&&x.c==n.c))op.push(n)}J.opts=op.sort(()=>Math.random()-.5);$('#tray').hidden=false;
  $('#tr').innerHTML=J.opts.map((x,i)=>`<button class="op" data-o="${i}" aria-label="${CN[x.c]} ${SN[x.s]}"><svg width="36" height="36" viewBox="0 0 18 18" fill="${CO[x.c]}">${P[x.s]}</svg></button>`).join('')}
-function answer(i){if(!J.wait)return;J.wait=false;const x=J.opts[i],o=J.o,ok=x.s==o.s&&x.c==o.c,gR=guess(o,.3+.4*kR()),rok=gR.s==o.s&&gR.c==o.c;if(ok)J.you++;if(rok)J.riv++;
+function answer(i){if(!J.wait)return;J.wait=false;const x=J.opts[i],o=J.o,ok=x.s==o.s&&x.c==o.c,gR=guess(o,.3+.4*kR()),rok=gR.s==o.s&&gR.c==o.c;J.answers=J.answers||[];J.answers.push(ok?1:0);if(ok)J.you++;if(rok)J.riv++;
  ent.sp.sign={mode:'obj',o};ent.rv.sign={mode:'guess',o:gR,res:rok};
  document.querySelectorAll('.op').forEach((b,j)=>{b.classList.toggle('ok',J.opts[j]===o);b.classList.toggle('bad',j==i&&!ok);b.disabled=true});
  if(ok){tone(880,.4);spark(ent.sp.x,GY-16,18,'#4fe39a',1.2,.9)}else tone(170,.5,'sawtooth',.06);ent.sp.fl=.8;
  cap(`${ok?'You read it true.':'Not that one.'} Rival: ${rok?'correct':'wrong'}. You ${J.you} – ${J.riv} Rival.`);setTimeout(judgeNext,1900)}
 function verdict(){J.on=false;$('#tray').hidden=true;ent.sp.sign={mode:'obj',o:{s:0,c:2}};ent.li.sign={mode:'q'};ent.rv.sign={mode:'q'};flashA=1;shake=1.2;moonP=1.5;
  [0,1,2,3,4,5].forEach(i=>setTimeout(()=>{flashA=.5;shoot(rnd(W),rnd(40));spark(rnd(W),rnd(90),20,['#ffd23f','#ff4fd0','#7ff0ea'][i%3],1.5,1.2);tone(220*(1+i*.25),.6,'triangle',.08)},i*220));
- $('#vY').textContent=J.you;$('#vR').textContent=J.riv;$('#vT').textContent=J.you>J.riv?'The language is yours.':J.you==J.riv?'A stalemate on the black water.':'The rival read the runes better.';setTimeout(()=>$('#vd').classList.add('on'),1400)}
+ $('#vY').textContent=J.you;$('#vR').textContent=J.riv;$('#vT').textContent=J.you>J.riv?'The language is yours.':J.you==J.riv?'A stalemate on the black water.':'The rival read the runes better.';setTimeout(()=>$('#vd').classList.add('on'),1400);window.scheduleFinale()}
 function hud(){const c=cons(),m=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*100):0;$('#ep').textContent=EP;$('#cm').style.width=Math.round(c*100)+'%';$('#al').textContent=m(hist.l)+'%';$('#ar').textContent=m(hist.r)+'%';
  $('#lx').innerHTML=[...Array(8)].map((_,i)=>{const d=dom(i),ic=i<4?`<svg width="16" height="16" viewBox="0 0 18 18" fill="#e7e3ff">${P[i]}</svg>`:`<i class="dt" style="background:${CO[i-4]}"></i>`;
   return `<div class="sl" title="${i<4?SN[i]:CN[i-4]}">${ic}${d.r>=0?runeSVG(d.r,i<4?'#e7e3ff':CO[i-4]):'<span class="no">?</span>'}<i class="bar"><b style="width:${Math.round(d.st*100)}%"></b></i></div>`}).join('')}
@@ -210,8 +211,8 @@ cv.addEventListener('pointerdown',e=>{aud();const[x,y]=cvPos(e),h=hit(x,y),gx=x-
 function act(a){if(a=='w')whisper(false);else if(a=='e'){auto=!auto;$('#bE').firstChild.textContent='Evolve: '+(auto?'on':'off');$('#bE').classList.toggle('on',auto)}else if(a=='s')skip();else if(a=='j')judge();
  else if(a=='m'){snd=!snd;$('#bM').firstChild.textContent='Sound: '+(snd?'on':'off');$('#bM').classList.toggle('on',snd);if(snd)aud()}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a)act(b.dataset.a);else if(b.dataset.o!=null)answer(+b.dataset.o);
- else if(b.id=='again'){$('#vd').classList.remove('on');newLang();ent.sp.sign={mode:'obj',o:{s:0,c:2}};ent.li.sign={mode:'q'};ent.rv.sign={mode:'q'};cap('A new language begins to form. Press Whisper.');hud()}
- else if(b.id=='keep')$('#vd').classList.remove('on')});
+ else if(b.id=='again'){window.cancelFinale();$('#vd').classList.remove('on');newLang();ent.sp.sign={mode:'obj',o:{s:0,c:2}};ent.li.sign={mode:'q'};ent.rv.sign={mode:'q'};cap('New language reset. Your lexicon is clear. Press Whisper to begin.');hud()}
+ else if(b.id=='keep'){window.cancelFinale();$('#vd').classList.remove('on');cap('Verdict closed. Keep exploring this language, or begin the judgment again.')}});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==' '){e.preventDefault();act('w')}else if({e:1,s:1,j:1,m:1}[k])act(k)});
 newLang();hud();
 let last=performance.now();(function f(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);draw();requestAnimationFrame(f)})(last);
@@ -226,6 +227,25 @@ let last=performance.now();(function f(n){const dt=Math.min(.05,(n-last)/1000);l
 
 var wsReady=false, _ws=null, _wsWaiting=false, _evolveActive=false;
 var _pendingRound=null, _wsRound=null, _wsJudge=null, _serverStats=null, _lastAnswerIdx=-1;
+var _judgeHoldTimer=null, _queuedJudgeRound=null;
+
+function _clearJudgeTimers(){
+  if(_judgeHoldTimer){ clearTimeout(_judgeHoldTimer); _judgeHoldTimer=null; }
+  _queuedJudgeRound=null;
+}
+
+function _startJudgeRound(msg){
+  _wsJudge = msg;
+  J.i = msg.index;
+  J.o = {s:0,c:0};
+  $('#tray').hidden = true;
+  ent.sp.sign = {mode:'q'};
+  ent.li.sign = {mode:'none'};
+  ent.rv.sign = {mode:'q'};
+  cap('Judgment ' + msg.index + ' of 8: the dart carries two runes. Read them against the Lexicon.');
+  hud();
+  launch({o:{s:0,c:0}, runes:msg.message}, false, (ent.li.x + ent.rv.x) / 2);
+}
 
 var _dot = document.getElementById('ws-dot');
 function _setDot(ok){
@@ -235,9 +255,10 @@ function _setDot(ok){
 }
 
 function _applyRound(msg){
+  _wsWaiting = false;
+  if(_judgePending){ beginQueuedJudge(); return; }
   _wsRound = msg;
   EP = msg.epoch;
-  _wsWaiting = false;
   busy = true;
   var o = msg.object;
   ent.sp.sign = {mode:'obj', o:o};
@@ -252,10 +273,11 @@ function _connect(){
   try { _ws = new WebSocket(proto + host + '/ws'); } catch(e){ return; }
   _ws.onopen = function(){ wsReady=true; _setDot(true); };
   _ws.onclose = function(){
+    var hadLiveBackend=wsReady;
     wsReady=false; _wsWaiting=false; _evolveActive=false;
-    _judgePending=false;
+    _judgePending=false; _clearJudgeTimers();
     _wsRound=null; _wsJudge=null; _pendingRound=null;
-    if(J.on){ J.on=false; J.wait=false; $('#tray').hidden=true; }
+    if(J.on && hadLiveBackend){ J.on=false; J.wait=false; $('#tray').hidden=true; cap('Backend disconnected during judgment. Reconnect or begin a new local run.'); }
     _setDot(false);
     setTimeout(_connect, 3000);
   };
@@ -288,20 +310,17 @@ function _connect(){
       hud();
 
     } else if(msg.type === 'judge_round'){
-      _wsJudge = msg;
-      J.i = msg.index;
-      J.o = {s:0,c:0};
-      $('#tray').hidden = true;
-      ent.sp.sign = {mode:'q'};
-      ent.li.sign = {mode:'none'};
-      ent.rv.sign = {mode:'q'};
-      cap('Judgment ' + msg.index + ' of 8: the dart carries two runes. Read them against the Lexicon.');
-      hud();
-      launch({o:{s:0,c:0}, runes:msg.message}, false, (ent.li.x + ent.rv.x) / 2);
+      if(_judgeHoldTimer){
+        _queuedJudgeRound = msg;
+      } else {
+        _startJudgeRound(msg);
+      }
 
     } else if(msg.type === 'judge_result'){
       var correct = msg.correct, truth = msg.truth;
       var rival_guess = msg.rival_guess, rival_correct = msg.rival_correct;
+      J.answers = J.answers || [];
+      J.answers.push(correct ? 1 : 0);
       J.you = msg.you; J.riv = msg.rival;
       document.querySelectorAll('.op').forEach(function(b, j){
         var opt = J.opts && J.opts[j];
@@ -315,7 +334,20 @@ function _connect(){
       if(correct){ tone(880,.4); spark(ent.sp.x, GY-16, 18, '#4fe39a', 1.2, .9); }
       else tone(170, .5, 'sawtooth', .06);
       cap((correct?'You read it true.':'Not that one.') + ' Rival: ' + (rival_correct?'correct':'wrong') + '. You ' + J.you + ' \u2013 ' + J.riv + ' Rival.');
-      if(msg.finished) setTimeout(verdict, 1900);
+      if(msg.finished){
+        _clearJudgeTimers();
+        setTimeout(verdict, 1900);
+      } else {
+        _clearJudgeTimers();
+        _judgeHoldTimer = setTimeout(function(){
+          _judgeHoldTimer = null;
+          if(_queuedJudgeRound && J.on){
+            var nextMsg = _queuedJudgeRound;
+            _queuedJudgeRound = null;
+            _startJudgeRound(nextMsg);
+          }
+        }, 1800);
+      }
     }
   };
 }
@@ -395,7 +427,9 @@ skip = function(){
 var _judgeOrig = judge;
 var _judgePending = false;
 function beginServerJudge(){
-  J={on:true, i:0, you:0, riv:0, wait:false};
+  _clearJudgeTimers();
+  busy=false;
+  J={on:true, i:0, you:0, riv:0, wait:false, answers:[]};
   $('#tray').hidden = true;
   cap(EP<12 ? 'The language is still noise. Evolve it first for a fair judgment\u2026' :
               'Judgment begins. The Speaker will send eight sealed darts. Read the runes.');
@@ -404,23 +438,23 @@ function beginServerJudge(){
   }, EP<12?1600:300);
 }
 function beginQueuedJudge(){
-  if(!_judgePending || busy || dart || !wsReady) return;
+  if(!_judgePending || busy || dart || _wsWaiting || !wsReady) return;
   _judgePending=false;
   beginServerJudge();
 }
 judge = function(){
   if(!wsReady){ _judgeOrig(); return; }
-  if(J.on || _wsWaiting) return;
+  if(J.on) return;
   aud();
-  var wasEvolving = _evolveActive;
   if(_evolveActive){
     _evolveActive=false; auto=false;
     $('#bE').firstChild.textContent='Evolve: off';
     $('#bE').classList.remove('on');
     _ws.send(JSON.stringify({cmd:'evolve',on:false}));
   }
-  if(busy || dart){
-    if(wasEvolving){ _judgePending=true; return; }
+  if(busy || dart || _wsWaiting){
+    _judgePending=true;
+    cap('Preparing judgment\u2026');
     return;
   }
   _judgePending=false;
@@ -447,7 +481,10 @@ answer = function(i){
 /* ── Override: newLang ────────────────────────────────────────── */
 var _newLangOrig = newLang;
 newLang = function(){
+  cancelFinale();
   _newLangOrig();
+  _clearJudgeTimers();
+  _judgePending=false;
   _serverStats=null; _wsRound=null; _pendingRound=null; _wsJudge=null;
   _wsWaiting=false; _evolveActive=false;
   if(wsReady) _ws.send(JSON.stringify({cmd:'reset', seed:Math.floor(Math.random()*65536)}));
@@ -502,6 +539,33 @@ update = function(dt){
 };
 
 /* ── Boot ─────────────────────────────────────────────────────── */
+var _finaleTimer = null;
+function cancelFinale(){
+  if(_finaleTimer){ clearTimeout(_finaleTimer); _finaleTimer=null; }
+}
+function scheduleFinale(){
+  cancelFinale();
+  _finaleTimer=setTimeout(function(){
+    var answers=J.answers||[];
+    var run={
+      you:J.you||0,
+      rival:J.riv||0,
+      rounds:answers.length||8,
+      answers:answers,
+      epochs:EP||0,
+      listenerAccuracy:_serverStats?Math.round(_serverStats.listener_acc*100):null,
+      rivalAccuracy:_serverStats?Math.round(_serverStats.rival_acc*100):null,
+      backend:!!wsReady,
+      lexicon:Array.from({length:8},function(_,i){var d=dom(i);return{meaning:i,symbol:d.r,stability:d.st}}),
+      runes:RUNE.map(function(rows){return rows.map(function(row){return row.join('')}).join('')})
+    };
+    var target=new URL('finale.html',window.location.href);
+    target.searchParams.set('run',JSON.stringify(run));
+    window.location.assign(target.href);
+  },6500);
+}
+window.cancelFinale=cancelFinale;
+window.scheduleFinale=scheduleFinale;
 try { _connect(); } catch(e) { /* backend offline — simulation runs */ }
 
 })();

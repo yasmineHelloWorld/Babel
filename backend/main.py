@@ -50,9 +50,18 @@ from .validation import (
 log = logging.getLogger(__name__)
 
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
-INDEX_FILE = FRONTEND_DIR / "babel-whispering-dart.html"
-if not INDEX_FILE.is_file():
-    INDEX_FILE = Path(sysconfig.get_path("data")) / "frontend" / INDEX_FILE.name
+DATA_FRONTEND_DIR = Path(sysconfig.get_path("data")) / "frontend"
+
+
+def _frontend_file(filename: str) -> Path:
+    candidate = FRONTEND_DIR / filename
+    if candidate.is_file():
+        return candidate
+    return DATA_FRONTEND_DIR / filename
+
+
+INTRO_FILE = _frontend_file("intro.html")
+INDEX_FILE = _frontend_file("babel-whispering-dart.html")
 settings: Settings = get_settings()
 
 _ws_active = 0
@@ -96,7 +105,23 @@ async def observability_middleware(request: Request, call_next):
 
 @app.get("/")
 async def index() -> FileResponse:
+    target = INTRO_FILE if INTRO_FILE.is_file() else INDEX_FILE
+    return FileResponse(target)
+
+
+@app.get("/game")
+async def game() -> FileResponse:
     return FileResponse(INDEX_FILE)
+
+
+@app.get("/babel-whispering-dart.html")
+async def game_page() -> FileResponse:
+    return FileResponse(INDEX_FILE)
+
+
+@app.get("/finale.html")
+async def finale_page() -> FileResponse:
+    return FileResponse(_frontend_file("finale.html"))
 
 
 @app.get("/health")
