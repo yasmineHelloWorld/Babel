@@ -1,0 +1,230 @@
+{
+  "dataset": "Fashion-MNIST",
+  "dataset_source": "https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion",
+  "selected_official_training_pool": 60000,
+  "message_length": 2,
+  "vocab_size": 16,
+  "train_rows": 51000,
+  "validation_rows": 9000,
+  "official_test_rows": 10000,
+  "split_sha256": "eba71fb5a23ee438a2430f62c1ea288437dd6cb34579a9bc4cadae3a78c32269",
+  "class_names": [
+    "T-shirt/top",
+    "Trouser",
+    "Pullover",
+    "Dress",
+    "Coat",
+    "Sandal",
+    "Shirt",
+    "Sneaker",
+    "Bag",
+    "Ankle boot"
+  ],
+  "test_accuracy": 0.8127,
+  "test_macro_f1": 0.8059431928575558,
+  "pca_components": 32,
+  "pca_explained_variance": 0.751524130257542,
+  "checkpoint": "checkpoint.pt",
+  "history": [
+    {
+      "epoch": 1,
+      "reward": 0.47489165199131594,
+      "baseline": 0.5727488738763471,
+      "speaker_loss": -0.047150986845649424,
+      "listener_loss": 1.0945815960864973,
+      "train_accuracy": 0.6943137254901961,
+      "active_vocabulary": 10,
+      "val_accuracy": 0.693
+    },
+    {
+      "epoch": 2,
+      "reward": 0.5846301118532816,
+      "baseline": 0.6234397363638374,
+      "speaker_loss": -0.04005689298952019,
+      "listener_loss": 0.8130705768900707,
+      "train_accuracy": 0.7568431372549019,
+      "active_vocabulary": 10,
+      "val_accuracy": 0.7624444444444445
+    },
+    {
+      "epoch": 3,
+      "reward": 0.6451796672696757,
+      "baseline": 0.6576004813837925,
+      "speaker_loss": -0.04168005014217125,
+      "listener_loss": 0.7304043960302395,
+      "train_accuracy": 0.7819019607843137,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.7835555555555556
+    },
+    {
+      "epoch": 4,
+      "reward": 0.6745043113118127,
+      "baseline": 0.6942859944638277,
+      "speaker_loss": -0.03840057005905045,
+      "listener_loss": 0.6805467328481507,
+      "train_accuracy": 0.8121960784313725,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.8167777777777778
+    },
+    {
+      "epoch": 5,
+      "reward": 0.6889963789392534,
+      "baseline": 0.6912813911023887,
+      "speaker_loss": -0.03162897341312224,
+      "listener_loss": 0.65531243268111,
+      "train_accuracy": 0.8126666666666666,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8135555555555556
+    },
+    {
+      "epoch": 6,
+      "reward": 0.6897323881474354,
+      "baseline": 0.6819686762092942,
+      "speaker_loss": -0.024315152008303517,
+      "listener_loss": 0.6606532642267701,
+      "train_accuracy": 0.8086274509803921,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8145555555555556
+    },
+    {
+      "epoch": 7,
+      "reward": 0.6937490580673504,
+      "baseline": 0.7090575927759104,
+      "speaker_loss": -0.02065938689378627,
+      "listener_loss": 0.6528963745387276,
+      "train_accuracy": 0.8181176470588235,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8231111111111111
+    },
+    {
+      "epoch": 8,
+      "reward": 0.7037040679377123,
+      "baseline": 0.7164212093848903,
+      "speaker_loss": -0.021609223627177227,
+      "listener_loss": 0.6362491551795998,
+      "train_accuracy": 0.8215882352941176,
+      "active_vocabulary": 14,
+      "val_accuracy": 0.8243333333333334
+    },
+    {
+      "epoch": 9,
+      "reward": 0.6999077093332333,
+      "baseline": 0.7004906726555556,
+      "speaker_loss": -0.016280022432253457,
+      "listener_loss": 0.6372131390081611,
+      "train_accuracy": 0.8151960784313725,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8162222222222222
+    },
+    {
+      "epoch": 10,
+      "reward": 0.6919003069251403,
+      "baseline": 0.6910601495153029,
+      "speaker_loss": -0.017476724381433138,
+      "listener_loss": 0.6538490360243279,
+      "train_accuracy": 0.8182352941176471,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8221111111111111
+    },
+    {
+      "epoch": 11,
+      "reward": 0.7025111009901329,
+      "baseline": 0.6947129093318806,
+      "speaker_loss": -0.015683474190838643,
+      "listener_loss": 0.6349663886061886,
+      "train_accuracy": 0.8139803921568628,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.8124444444444444
+    },
+    {
+      "epoch": 12,
+      "reward": 0.7023924672812746,
+      "baseline": 0.6943476391677341,
+      "speaker_loss": -0.014066234834626127,
+      "listener_loss": 0.6330662864939611,
+      "train_accuracy": 0.8216078431372549,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.8217777777777778
+    },
+    {
+      "epoch": 13,
+      "reward": 0.7011776249809074,
+      "baseline": 0.7037323720630088,
+      "speaker_loss": -0.013085084031141983,
+      "listener_loss": 0.6388228059860698,
+      "train_accuracy": 0.8154117647058824,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.82
+    },
+    {
+      "epoch": 14,
+      "reward": 0.6985508382768559,
+      "baseline": 0.6992342486798245,
+      "speaker_loss": -0.010397312654839922,
+      "listener_loss": 0.6429775380401086,
+      "train_accuracy": 0.8168235294117647,
+      "active_vocabulary": 12,
+      "val_accuracy": 0.82
+    },
+    {
+      "epoch": 15,
+      "reward": 0.7049088743993812,
+      "baseline": 0.7021473844806426,
+      "speaker_loss": -0.010680116458329246,
+      "listener_loss": 0.6285469601477,
+      "train_accuracy": 0.8206862745098039,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.8272222222222222
+    },
+    {
+      "epoch": 16,
+      "reward": 0.7055618568769374,
+      "baseline": 0.6993982603561802,
+      "speaker_loss": -0.010496315355923437,
+      "listener_loss": 0.6264530106594688,
+      "train_accuracy": 0.8214901960784313,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.8221111111111111
+    },
+    {
+      "epoch": 17,
+      "reward": 0.7099934154584593,
+      "baseline": 0.7223495084126599,
+      "speaker_loss": -0.010769365914520199,
+      "listener_loss": 0.6225439899397972,
+      "train_accuracy": 0.8264117647058824,
+      "active_vocabulary": 14,
+      "val_accuracy": 0.8285555555555556
+    },
+    {
+      "epoch": 18,
+      "reward": 0.7124409100465607,
+      "baseline": 0.7133359675055286,
+      "speaker_loss": -0.011357276347270474,
+      "listener_loss": 0.6158388499777419,
+      "train_accuracy": 0.8219019607843138,
+      "active_vocabulary": 14,
+      "val_accuracy": 0.8265555555555556
+    },
+    {
+      "epoch": 19,
+      "reward": 0.7084156206078398,
+      "baseline": 0.7131872875033352,
+      "speaker_loss": -0.00960392629322474,
+      "listener_loss": 0.6192192594359692,
+      "train_accuracy": 0.8200588235294117,
+      "active_vocabulary": 14,
+      "val_accuracy": 0.8235555555555556
+    },
+    {
+      "epoch": 20,
+      "reward": 0.7065253505730689,
+      "baseline": 0.7054104117112917,
+      "speaker_loss": -0.009830353453387824,
+      "listener_loss": 0.6248580799963241,
+      "train_accuracy": 0.8230196078431372,
+      "active_vocabulary": 13,
+      "val_accuracy": 0.8277777777777777
+    }
+  ]
+}

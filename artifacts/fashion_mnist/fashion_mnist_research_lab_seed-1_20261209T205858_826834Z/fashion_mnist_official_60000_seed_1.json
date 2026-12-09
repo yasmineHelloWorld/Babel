@@ -1,0 +1,9 @@
+{
+  "seed": 1,
+  "selected_official_training_pool": 60000,
+  "official_train_count": 60000,
+  "official_test_count": 10000,
+  "labels_sha256": "8ab940a680640f36c0bf1d2549cb2f3b3d4068c12547116cc7b1161b1d26663d",
+  "split_sha256": "eba71fb5a23ee438a2430f62c1ea288437dd6cb34579a9bc4cadae3a78c32269",
+  "test_source": "Fashion-MNIST official t10k split"
+}

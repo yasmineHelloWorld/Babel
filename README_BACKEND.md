@@ -43,6 +43,20 @@ Then open **http://localhost:8000** in your browser.
 The small dot in the top-right corner of the canvas turns **green** when connected.  
 If the backend is offline the page falls back to local simulation automatically.
 
+### Real-data Research Console
+
+Open **http://localhost:8000/research-lab.html** while this backend is running, then select **Research Console**. This starts an actual neural Speaker/Listener training run on Zalando Research's Fashion-MNIST images. The console lets you choose a 10,000-image pool or all 60,000 official training images, epochs, vocabulary size, and symbols per message; it reports per-epoch training/validation metrics and held-out official test accuracy.
+
+The official 10,000-image test split is preserved for final evaluation. Scaling and PCA are fitted on the training partition only. Each completed run is saved under `runs/fashion_mnist_research_lab_*` with `checkpoint.pt`, `preprocessor.joblib`, `metrics.jsonl`, `predictions.npz`, `summary.json`, and a SHA-256-checked split under `data/splits/`. A compact trained model, metrics, predictions, test-image examples, and its split record are included under `artifacts/fashion_mnist/`, so the Research Console has real saved results on a fresh checkout. Stop requests finish the active epoch and save the model.
+
+The Research Console needs the FastAPI backend; opening `frontend/research-lab.html` from a static-only preview cannot run training. The first run downloads the official dataset once; later runs use the local cache.
+
+### Real-data game flow
+
+The intro's **Enter Real-Data Game** links open the Fashion-MNIST mode. The WebSocket restores the included trained checkpoint and continues online training on batches from the real training partition after each Whisper or Evolve update. Each game round and the eight-message human judgment use real held-out validation images; the Rival is a frozen copy of the pretrained Listener. The game displays each 28×28 image, garment class, learned rune pair, live update count, and baseline official test accuracy. The finale records the player's judgment and reports the dataset split, model configuration, frozen Rival score, and learned lexicon. The intro animation remains an explanatory cartoon, while the gameplay and training metrics come from the real dataset and model.
+
+If the backend disconnects, real-data actions pause with a reconnect message; they do not silently switch to the synthetic game. The classic synthetic game remains available explicitly with `?mode=classic`.
+
 ### 3. Standalone training (no UI)
 
 ```powershell

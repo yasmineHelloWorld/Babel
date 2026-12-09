@@ -12,11 +12,13 @@ import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from . import research
 from .config import Settings, get_settings
+from .fashion_trainer import FashionTrainer
 from .observability import (
     ERRORS,
     WS_CONNECTIONS_ACTIVE,
@@ -88,11 +90,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-if settings.allowed_origins:
+cors_origins = settings.allowed_origins
+if not cors_origins and settings.environment == "development":
+    # Permit the repository's static preview to call the colocated API server.
+    cors_origins = ("http://127.0.0.1:8766", "http://localhost:8766")
+if cors_origins:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=list(settings.allowed_origins),
-        allow_methods=["GET"],
+        allow_origins=list(cors_origins),
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["X-Request-ID", "Content-Type"],
     )
 
@@ -127,6 +133,56 @@ async def finale_page() -> FileResponse:
 @app.get("/research-lab.html")
 async def research_lab_page() -> FileResponse:
     return FileResponse(_frontend_file("research-lab.html"))
+
+
+@app.get("/api/research/training")
+async def research_training_status() -> JSONResponse:
+    return JSONResponse(research.public_job())
+
+
+@app.post("/api/research/training")
+async def start_research_training(request: Request) -> JSONResponse:
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Request body must be a JSON object")
+        options = {
+            "training_samples": int(payload.get("training_samples", 10000)),
+            "epochs": int(payload.get("epochs", 10)),
+            "vocab_size": int(payload.get("vocab_size", 8)),
+            "message_length": int(payload.get("message_length", 1)),
+            "seed": int(payload.get("seed", 0)),
+        }
+        if options["training_samples"] not in {10000, 60000}:
+            raise ValueError("Choose 10,000 or all 60,000 official training images")
+        if not 1 <= options["epochs"] <= 200:
+            raise ValueError("Epochs must be between 1 and 200")
+        if options["vocab_size"] not in {2, 4, 8, 16}:
+            raise ValueError("Choose a vocabulary size of 2, 4, 8, or 16")
+        if options["message_length"] not in {1, 2, 3}:
+            raise ValueError("Message length must be 1, 2, or 3 symbols")
+        if not 0 <= options["seed"] <= 2**31 - 1:
+            raise ValueError("Seed must be a nonnegative 32-bit integer")
+        return JSONResponse(research.start_training(options), status_code=202)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.delete("/api/research/training")
+async def stop_research_training() -> JSONResponse:
+    return JSONResponse(research.stop_training())
+
+
+@app.get("/api/research/examples/{index}")
+async def research_test_example(index: int) -> JSONResponse:
+    try:
+        return JSONResponse(research.latest_test_example(index))
+    except IndexError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/health")
@@ -185,7 +241,7 @@ def _module_available(name: str) -> bool:
 
 
 def _stats_msg(stats: TrainStats) -> dict:
-    return {
+    payload = {
         "type": "stats",
         "epoch": stats.epoch,
         "listener_acc": stats.listener_acc,
@@ -195,6 +251,19 @@ def _stats_msg(stats: TrainStats) -> dict:
         "topsim": stats.topsim,
         "lexicon": stats.lexicon,
     }
+    if getattr(stats, "dataset", None) == "fashion_mnist":
+        payload.update(
+            {
+                "dataset": stats.dataset,
+                "pretrained_test_accuracy": stats.pretrained_test_accuracy,
+                "message_length": stats.message_length,
+                "vocab_size": stats.vocab_size,
+                "training_rows": stats.training_rows,
+                "validation_rows": stats.validation_rows,
+                "session_id": stats.session_id,
+            }
+        )
+    return payload
 
 
 def _round_msg(round_data: dict) -> dict:
@@ -229,6 +298,10 @@ def _release_slot() -> None:
 
 @app.websocket("/ws")
 async def ws_endpoint(websocket: WebSocket) -> None:
+    mode = websocket.query_params.get("mode", "classic")
+    if mode not in {"classic", "fashion"}:
+        await websocket.close(code=1008, reason="unsupported game mode")
+        return
     origin = websocket.headers.get("origin")
     if settings.allowed_origins and origin not in settings.allowed_origins:
         WS_CONNECTIONS_TOTAL.labels(outcome="rejected").inc()
@@ -245,7 +318,7 @@ async def ws_endpoint(websocket: WebSocket) -> None:
     WS_CONNECTIONS_TOTAL.labels(outcome="accepted").inc()
     loop = asyncio.get_running_loop()
     _, request_token = bind_request_id(websocket.headers.get("x-request-id"))
-    trainer: BabelTrainer | None = None
+    trainer: BabelTrainer | FashionTrainer | None = None
     evolve_task: asyncio.Task | None = None
     limiter = SlidingWindowRateLimiter(
         settings.ws_rate_limit_messages, settings.ws_rate_limit_window_seconds
@@ -343,18 +416,16 @@ async def ws_endpoint(websocket: WebSocket) -> None:
 
     try:
         await websocket.accept()
+        trainer_factory = FashionTrainer if mode == "fashion" else BabelTrainer
         trainer = await loop.run_in_executor(
             None,
-            functools.partial(
-                BabelTrainer,
-                seed=settings.seed,
-                log_dir=settings.log_dir,
-            ),
+            functools.partial(trainer_factory, seed=settings.seed, log_dir=settings.log_dir),
         )
         log.info(
             "WebSocket connected",
             extra={"component": "ws", "outcome": "accepted"},
         )
+        await safe_send(_stats_msg(await run_blocking(trainer.current_stats)))
 
         while True:
             try:

@@ -1,0 +1,25 @@
+{
+  "seed": 1,
+  "config": {
+    "run_name": "fashion_mnist_research_lab",
+    "vocab_size": 16,
+    "message_length": 2,
+    "hidden_dim": 64,
+    "embed_dim": 32,
+    "listener_mode": "holistic",
+    "training_mode": "hybrid_ce",
+    "epochs": 20,
+    "batch_size": 128,
+    "speaker_lr": 0.003,
+    "listener_lr": 0.005,
+    "entropy_bonus": 0.02,
+    "dataset": "fashion_mnist",
+    "dataset_source": "https://github.com/zalandoresearch/fashion-mnist/raw/master/data/fashion",
+    "dataset_rows": 70000,
+    "official_test_set": true,
+    "pca_components": 32,
+    "pca_explained_variance": 0.751524130257542,
+    "split_sha256": "eba71fb5a23ee438a2430f62c1ea288437dd6cb34579a9bc4cadae3a78c32269"
+  },
+  "created_utc": "2026-12-09T20:58:58.826834+00:00"
+}

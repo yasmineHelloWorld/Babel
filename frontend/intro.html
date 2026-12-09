@@ -72,7 +72,7 @@ kbd{background:#fffdf5;color:var(--ink);border:2px solid var(--ink);border-radiu
   <button id="mute" aria-pressed="false">🔊 Sound: On</button>
   <button id="fx" aria-pressed="true" title="Zooms, whip-pans, shake and speed lines">🎥 Dramatic camera: On</button>
   <button id="help">❓ How it works</button>
-  <a class="btn-link enter" href="babel-whispering-dart.html" id="enterTop" aria-label="Enter the Babel game">Enter Game →</a>
+  <a class="btn-link enter" href="babel-whispering-dart.html?mode=fashion" id="enterTop" aria-label="Enter the real-data Fashion-MNIST Babel game">Enter Real-Data Game →</a>
  </div>
 </header>
 <section id="sw" aria-label="Animated story">
@@ -99,7 +99,7 @@ kbd{background:#fffdf5;color:var(--ink);border:2px solid var(--ink);border-radiu
   <div id="cap"></div>
   <div id="cta">
    <button id="big" aria-label="Play the story">▶ Press play</button>
-   <a class="btn-link" id="enterBig" href="babel-whispering-dart.html" hidden aria-label="Enter the Babel game">▶ Enter the Game</a>
+   <a class="btn-link" id="enterBig" href="babel-whispering-dart.html?mode=fashion" hidden aria-label="Enter the real-data Fashion-MNIST Babel game">▶ Enter the Real-Data Game</a>
   </div>
  </div>
  <div id="ctrl" role="group" aria-label="Playback">
@@ -118,11 +118,12 @@ kbd{background:#fffdf5;color:var(--ink);border:2px solid var(--ink);border-radiu
 <dialog id="dlg" aria-labelledby="dh">
  <h2 id="dh">How it works</h2>
  <div class="strip">
-  <div class="pn"><i>🗣️</i>1. The Speaker knows what it wants, but can only send one rune.</div>
-  <div class="pn"><i>💬</i>2. The rune bubble floats across the sky. It means nothing yet!</div>
-  <div class="pn"><i>😵💫</i>3. The Listener guesses the wrong relic. Bonk. Feedback!</div>
-  <div class="pn"><i>🎉</i>4. Attempt 2: they agree. A brand-new word is born.</div>
+  <div class="pn"><i>🗣️</i>1. The Speaker sees a real 28×28 Fashion-MNIST clothing image.</div>
+  <div class="pn"><i>💬</i>2. It sends a two-rune message from its learned 16-symbol vocabulary.</div>
+  <div class="pn"><i>😵💫</i>3. The Listener and frozen pretrained Rival interpret the message.</div>
+  <div class="pn"><i>🎉</i>4. Each Whisper trains the live agents on a new batch of real training images.</div>
  </div>
+ <p>Babel’s Speaker and Listener start from the saved Fashion-MNIST training run. During play, they continue learning from real training examples; the Rival stays frozen. New rounds and the eight-message judgment use held-out validation images. The cinematic intro above is an explanation; its cartoon scenes are not model training.</p>
  <p>Drag the timeline (it snaps to scenes), poke a critter, flip the journal cards. <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> change scene (<kbd>Shift</kbd> = ±1 s) · <kbd>M</kbd> mute.</p>
  <p style="margin-top:12px"><button id="dx" class="pri">Got it!</button></p>
 </dialog>

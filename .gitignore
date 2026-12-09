@@ -26,6 +26,11 @@ runs/
 *.pth
 *.ckpt
 
+# A compact, reproducible real-data showcase run is kept with the project.
+!artifacts/
+!artifacts/fashion_mnist/
+!artifacts/fashion_mnist/**
+
 # Local environment configuration
 .env
 .env.*

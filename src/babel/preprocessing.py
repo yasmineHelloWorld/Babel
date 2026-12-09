@@ -67,7 +67,9 @@ def prepare_vision_pca_data(
     seed: int = 0,
 ) -> PreparedVisionData:
     """Fit StandardScaler and PCA strictly on training rows, then transform val and test."""
-    features = np.asarray(features, dtype=np.float64)
+    # Keep the full image matrix in its original dtype. Casting all Fashion-MNIST
+    # rows to float64 duplicates hundreds of MB even though only split slices are used.
+    features = np.asarray(features)
     labels = np.asarray(labels, dtype=np.int64)
     if features.ndim != 2 or len(features) != len(labels):
         raise ValueError("features must be 2D and have the same number of rows as labels")
@@ -76,9 +78,9 @@ def prepare_vision_pca_data(
     effective_components = min(n_components, len(split.train), features.shape[1])
 
     scaler = StandardScaler()
-    train_scaled = scaler.fit_transform(features[split.train])
-    val_scaled = scaler.transform(features[split.validation])
-    test_scaled = scaler.transform(features[split.test])
+    train_scaled = scaler.fit_transform(np.asarray(features[split.train], dtype=np.float64))
+    val_scaled = scaler.transform(np.asarray(features[split.validation], dtype=np.float64))
+    test_scaled = scaler.transform(np.asarray(features[split.test], dtype=np.float64))
 
     pca = PCA(n_components=effective_components, random_state=seed)
     train_pca = pca.fit_transform(train_scaled)

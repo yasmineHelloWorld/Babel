@@ -271,6 +271,7 @@ def train_neural_agents(
     config: NeuralTrainingConfig | None = None,
     seed: int = 0,
     metrics_callback=None,
+    stop_requested=None,
 ) -> dict:
     """Train NeuralSpeaker and NeuralListener with hybrid_ce or both_reinforce."""
     if config is None:
@@ -405,6 +406,8 @@ def train_neural_agents(
             history.append(row)
             if metrics_callback is not None:
                 metrics_callback(row)
+            if stop_requested is not None and stop_requested():
+                break
 
     final_train = _evaluate_neural_split(speaker, listener, x_train, y_train)
     result = {

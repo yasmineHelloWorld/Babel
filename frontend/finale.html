@@ -143,6 +143,11 @@ h1{font-size:clamp(34px,7vw,64px);font-weight:800;margin:0;letter-spacing:-.02em
    <div class="spark"><p id="sptitle">Judgment history</p>
     <svg id="spark" viewBox="0 0 240 90" role="img" aria-label="Judgment history"></svg></div>
   </div>
+  <div class="card" id="fashionReport" hidden style="margin-top:18px">
+   <h2>Real-data run report <span class="stamp">MODEL + DATA</span></h2>
+   <p id="fashionSummary" style="line-height:1.55"></p>
+   <div id="fashionWords"></div>
+  </div>
  </aside>
 </div>
 <div class="cta" style="gap:14px;flex-wrap:wrap"><button class="btn big" id="zoom">✦ Zoom out to the Archipelago</button><a class="btn mint big" id="lab-link" href="research-lab.html" style="text-decoration:none">🧪 Enter the Research Lab</a></div>
@@ -170,6 +175,20 @@ h1{font-size:clamp(34px,7vw,64px);font-weight:800;margin:0;letter-spacing:-.02em
 const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RUN=(()=>{try{return JSON.parse(new URLSearchParams(location.search).get('run')||'null')}catch{return null}})();
+if(RUN&&RUN.fashion){
+ const f=RUN.fashion,report=document.getElementById('fashionReport');report.hidden=false;
+ document.getElementById('fashionSummary').textContent=`Fashion-MNIST real-data agents · ${f.pretrainedTestAccuracy}% official test accuracy before play · ${(f.trainingRows||51000).toLocaleString()} training examples + ${(f.validationRows||9000).toLocaleString()} validation examples · ${f.onlineUpdates} online updates during this run · ${f.messageLength}-rune messages from a ${f.vocabSize}-symbol vocabulary. Your judgment: ${RUN.you}/${RUN.rounds}; the frozen pretrained rival: ${RUN.rival}/${RUN.rounds}.`;
+ const wordBox=document.getElementById('fashionWords');wordBox.replaceChildren();
+ (f.lexicon||[]).forEach(item=>{const row=document.createElement('div');row.className='word';row.style.cursor='default';row.style.gridTemplateColumns='1fr';
+  const symbols=(item.symbols||[]).map((symbol,i)=>symbol>=0?`#${symbol}`:'?').join(' · ');
+  const label=document.createElement('b');label.textContent=item.label||item.meaning;
+  const evidence=document.createElement('small');evidence.textContent=`Rune message ${symbols} · ${Math.round((item.stability||0)*100)}% observed stability`;
+  const copy=document.createElement('span');copy.append(label,evidence);row.append(copy);wordBox.appendChild(row);
+ });
+ document.querySelector('.sub').textContent=`Fashion-MNIST real-data run · ${RUN.you} of ${RUN.rounds} human judgments correct. The rival uses the frozen pretrained listener.`;
+ document.querySelector('.stamp').textContent=`${RUN.you}/${RUN.rounds} CORRECT`;
+ document.getElementById('sptitle').textContent=`Real validation judgment · ${RUN.you}/${RUN.rounds} correct`;
+}
 document.getElementById('lab-link').addEventListener('click',function(){
  try {
   if(!RUN||!Array.isArray(RUN.lexicon))return;

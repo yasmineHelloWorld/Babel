@@ -101,6 +101,8 @@ def train_neural_run(
     seed: int = 0,
     runs_dir: str | Path = "runs",
     metadata: dict | None = None,
+    metrics_callback=None,
+    stop_requested=None,
 ) -> dict:
     """Run neural Speaker/Listener training and persist config, metrics, predictions, and checkpoint."""
     if config is None:
@@ -121,6 +123,12 @@ def train_neural_run(
         **(metadata or {}),
     }
     store = RunStore(runs_dir, store_cfg, seed, run_name=run_name)
+
+    def log_metrics(metrics: dict) -> None:
+        store.log_metrics(metrics)
+        if metrics_callback is not None:
+            metrics_callback(metrics)
+
     result = train_neural_agents(
         train_features,
         train_labels,
@@ -129,7 +137,8 @@ def train_neural_run(
         target_cardinalities=target_cardinalities,
         config=config,
         seed=seed,
-        metrics_callback=store.log_metrics,
+        metrics_callback=log_metrics,
+        stop_requested=stop_requested,
     )
     speaker = result["speaker"]
     listener = result["listener"]
