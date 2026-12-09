@@ -190,17 +190,7 @@ if(RUN&&RUN.fashion){
  document.getElementById('sptitle').textContent=`Real validation judgment · ${RUN.you}/${RUN.rounds} correct`;
 }
 document.getElementById('lab-link').addEventListener('click',function(){
- try {
-  if(!RUN||!Array.isArray(RUN.lexicon))return;
-  const symbols=RUN.lexicon;
-  const lexicon=Array.from({length:16},(_,i)=>{
-   const shape=symbols.find(x=>x.meaning===i%4)?.symbol;
-   const colour=symbols.find(x=>x.meaning===4+Math.floor(i/4))?.symbol;
-   return [Number.isInteger(shape)&&shape>=0?shape:i%4,
-           Number.isInteger(colour)&&colour>=0?colour:4+Math.floor(i/4)];
-  });
-  sessionStorage.setItem('babelResearchSeedLanguage',JSON.stringify({source:RUN.backend?'Babel neural training backend':'Babel local game simulation',epoch:RUN.epochs||0,lexicon}));
- } catch(e) { /* Research Lab still opens with its seeded founder language. */ }
+ try{if(RUN&&RUN.fashion&&RUN.fashion.sessionId)sessionStorage.setItem('babelResearchSessionId',RUN.fashion.sessionId)}catch(e){}
 });
 if(RUN&&Array.isArray(RUN.runes))RUN.runes=RUN.runes.map(rows=>typeof rows==='string'?rows.match(/.{1,5}/g).map(row=>Array.from(row,Number)):rows);
 if(RUN&&Array.isArray(RUN.runes)){

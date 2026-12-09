@@ -334,17 +334,22 @@ class FashionTrainer:
             json.dumps(
                 {
                     "dataset": "Fashion-MNIST",
+                    "session_id": self.session_id,
                     "source": "Zalando Research Fashion-MNIST",
                     "pretrained_checkpoint": str(ARTIFACT_DIR / "checkpoint.pt"),
                     "pretrained_official_test_accuracy": self.pretrained_test_accuracy,
                     "online_updates": max(0, self.epoch - 20),
+                    "online_examples": max(0, self.epoch - 20) * self.batch_size,
                     "training_rows": len(self.train_y),
                     "validation_rows": len(self.validation_y),
                     "message_length": self.message_length,
                     "vocab_size": self.vocab_size,
                     "human_judgment": getattr(self, "_judge", {}).get("you", 0),
                     "rival_judgment": getattr(self, "_judge", {}).get("rival", 0),
+                    "final_listener_accuracy": self._mean(self._listener_history),
+                    "final_rival_accuracy": self._mean(self._rival_history),
                     "lexicon": self._lexicon(),
+                    "symbol_counts": self._symbol_counts.tolist(),
                 },
                 indent=2,
             )

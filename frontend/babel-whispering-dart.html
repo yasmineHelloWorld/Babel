@@ -267,17 +267,9 @@ function _renderFashionLexicon(entries){
 }
 
 document.getElementById('research-link').addEventListener('click', function(){
-  try {
-    var lexicon = Array.from({length:16}, function(_,i){
-      var shape = dom(i % 4).r, colour = dom(4 + Math.floor(i / 4)).r;
-      return [Number.isInteger(shape) && shape >= 0 ? shape : A[i % 4],
-              Number.isInteger(colour) && colour >= 0 ? colour : B[Math.floor(i / 4)]];
-    });
-    sessionStorage.setItem('babelResearchSeedLanguage', JSON.stringify({
-      source: wsReady ? 'Babel neural training backend' : 'Babel local game simulation',
-      epoch: EP, lexicon: lexicon
-    }));
-  } catch(e) { /* Research Lab still opens with its seeded founder language. */ }
+  if(_fashionMode&&_serverStats&&_serverStats.session_id){
+    try{sessionStorage.setItem('babelResearchSessionId',_serverStats.session_id)}catch(e){}
+  }
 });
 
 function _clearJudgeTimers(){

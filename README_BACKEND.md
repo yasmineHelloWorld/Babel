@@ -43,13 +43,15 @@ Then open **http://localhost:8000** in your browser.
 The small dot in the top-right corner of the canvas turns **green** when connected.  
 If the backend is offline the page falls back to local simulation automatically.
 
-### Real-data Research Console
+### Language Field Lab
 
-Open **http://localhost:8000/research-lab.html** while this backend is running, then select **Research Console**. This starts an actual neural Speaker/Listener training run on Zalando Research's Fashion-MNIST images. The console lets you choose a 10,000-image pool or all 60,000 official training images, epochs, vocabulary size, and symbols per message; it reports per-epoch training/validation metrics and held-out official test accuracy.
+The Field Lab analyzes a saved main-game session; it does not start a separate training run. Open it from the main game or finale after play. It reads that session's rune counts, lexicon, update total, and judgment result, then reports ambiguity, pattern consistency, used-symbol load, and an estimated learning-load heuristic.
 
-The official 10,000-image test split is preserved for final evaluation. Scaling and PCA are fitted on the training partition only. Each completed run is saved under `runs/fashion_mnist_research_lab_*` with `checkpoint.pt`, `preprocessor.joblib`, `metrics.jsonl`, `predictions.npz`, `summary.json`, and a SHA-256-checked split under `data/splits/`. A compact trained model, metrics, predictions, test-image examples, and its split record are included under `artifacts/fashion_mnist/`, so the Research Console has real saved results on a fresh checkout. Stop requests finish the active epoch and save the model.
+Two reference lenses help explain those measurements: an Arabic-inspired root-and-pattern lens checks rune-position consistency, while a Mandarin Chinese-inspired symbol lens looks at vocabulary and rune ambiguity. These are structural analogies only. They do not measure Arabic or Mandarin difficulty, human proficiency, or Mandarin tones. The current game messages contain discrete runes and no tone channel. The backend must be running to save and inspect game sessions.
 
-The Research Console needs the FastAPI backend; opening `frontend/research-lab.html` from a static-only preview cannot run training. The first run downloads the official dataset once; later runs use the local cache.
+### Trained Fashion-MNIST baseline
+
+The official 10,000-image test split is kept separate from training. The included checkpoint and preprocessing artifacts live under `artifacts/fashion_mnist/`; the main game loads that model, continues online training on real training examples, and uses held-out validation examples for rounds. Research training APIs and standalone scripts remain available for engineering experiments, but they are not the Field Lab's post-game analysis workflow.
 
 ### Real-data game flow
 

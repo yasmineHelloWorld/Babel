@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from . import research
 from .config import Settings, get_settings
 from .fashion_trainer import FashionTrainer
+from .language_analysis import analyze_game_session, list_game_sessions
 from .observability import (
     ERRORS,
     WS_CONNECTIONS_ACTIVE,
@@ -138,6 +139,21 @@ async def research_lab_page() -> FileResponse:
 @app.get("/api/research/training")
 async def research_training_status() -> JSONResponse:
     return JSONResponse(research.public_job())
+
+
+@app.get("/api/research/game-languages")
+async def saved_game_languages() -> JSONResponse:
+    return JSONResponse({"sessions": list_game_sessions(settings.log_dir)})
+
+
+@app.get("/api/research/game-languages/{session_id}")
+async def game_language_analysis(session_id: str) -> JSONResponse:
+    try:
+        return JSONResponse(analyze_game_session(settings.log_dir, session_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/research/training")
