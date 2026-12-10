@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}button:focu
 .research-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.research-stat{padding:10px;background:#0b0a1e;border:1px solid var(--edge)}.research-stat small{display:block;color:#aaa4d2}.research-stat b{font-size:19px;color:var(--ok)}
 .lens-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.lens{padding:14px;background:#0b0a1e;border:1px solid var(--edge);text-align:left}.lens h3{margin:0;color:var(--gd)}.lens-score{font-size:26px;color:var(--ok);font-weight:bold}.lens p{font-size:13px;margin:6px 0}.lens small{color:#aaa4d2}.method-note{padding:10px;border-left:3px solid var(--gl);background:#0b0a1e;font-size:12px;text-align:left}
 .language-lexicon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}.language-entry{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:8px;background:#0b0a1e;border:1px solid var(--edge);text-align:left}.language-entry b{color:var(--ink)}.language-entry span{color:#c7adff}.language-entry small{grid-column:1/-1;color:#aaa4d2}.research-card [hidden]{display:none!important}
+.transfer-box{margin-top:16px;padding:14px;background:#0b0a1e;border:1px solid var(--edge);text-align:left}.transfer-box h3{color:var(--gd);margin:0 0 6px}.transfer-box p,.transfer-box small{color:#aaa4d2}.transfer-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.transfer-controls select{max-width:360px;background:#0b0a1e;color:var(--ink);font:inherit;border:1px solid var(--edge);padding:8px}.transfer-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.transfer-table th,.transfer-table td{padding:7px;border:1px solid var(--edge);text-align:right}.transfer-table th:first-child,.transfer-table td:first-child{text-align:left}.transfer-table th{color:var(--gd)}
 @media(max-width:640px){.research-stats{grid-template-columns:repeat(2,1fr)}.research-card{padding:14px}.lens-grid{grid-template-columns:1fr}.language-lexicon{grid-template-columns:1fr}}
 @media(hover:hover){#tp.a{display:none}}
 </style></head><body>
@@ -54,6 +55,14 @@ button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}button:focu
  <p class="method-note" id="methodNote"></p>
  <h3 style="color:var(--gd);text-align:left">Learned class → rune dictionary</h3><div id="languageLexicon" class="language-lexicon"></div>
  <p id="evidenceNote" style="font-size:12px"></p>
+ <section class="transfer-box" aria-labelledby="transferTitle">
+  <h3 id="transferTitle">New listener: how many examples does it need?</h3>
+  <p>Train a fresh listener on messages from this saved game’s speaker. Each teaching example pairs a message with its correct clothing label; the image itself is not given to the new listener. Babel tests it on separate Fashion-MNIST validation examples and compares it with the listener saved from that game.</p>
+  <div class="transfer-controls"><label for="transferSeed">Starting seed:</label><input id="transferSeed" type="number" min="0" max="2147483647" value="17" style="width:110px;background:#0b0a1e;color:var(--ink);font:inherit;border:1px solid var(--edge);padding:8px"><label for="transferReplicates">Repeated runs:</label><input id="transferReplicates" type="number" min="1" max="5" value="3" style="width:70px;background:#0b0a1e;color:var(--ink);font:inherit;border:1px solid var(--edge);padding:8px"><button class="b" id="startTransfer">🧠 Run transfer experiment</button><label for="savedTransfers">Saved experiment:</label><select id="savedTransfers"><option value="">Choose a saved result</option></select></div>
+  <div id="transferStatus" role="status" aria-live="polite">Each repeated run tests 0, 25, 50, 100, 250, 500, and 1,000 teaching examples.</div>
+  <div id="transferResults" hidden></div>
+  <small>Research note: 70% is Babel’s chosen comparison threshold. This is supervised learning from labeled examples, not a human learning test or a generational handoff experiment.</small>
+ </section>
 </div>
 <p style="font-size:12px"><a href="babel-whispering-dart.html?mode=fashion" style="color:var(--gd)">↩ Return to the main game</a></p></div></section>
 <script>
@@ -128,6 +137,7 @@ if(fl<=0&&!ended){fl=0;hud();end('The flame is spent','Your wanderer fades into 
 if(!started){X.fillStyle='#05040ccc';X.fillRect(0,0,960,540);X.textAlign='center';X.fillStyle='#ffd36b';X.font='bold 72px Georgia';X.fillText('B A B E L',480,220);X.fillStyle='#e8e4ff';X.font='20px Georgia';X.fillText('A language is only alive while someone remembers it.',480,270);X.globalAlpha=.5+.5*Math.sin(T/15);X.fillText('— press any key or tap to begin —',480,340);X.globalAlpha=1}
 requestAnimationFrame(draw)}
 const researchPanel=$('researchPanel'),researchApi=location.port==='8766'?`${location.protocol}//${location.hostname}:8000/api/research`:'/api/research';
+let transferTimer=null;
 function researchStatus(message){$('researchState').textContent=message}
 function renderLanguage(profile){
  const session=profile.session,language=profile.language;
@@ -180,8 +190,43 @@ async function loadGameLanguages(){
   if(!select.options.length){$('languageResults').hidden=true;researchStatus('No saved main-game run yet. Play a Babel game, then open this lab to analyze the language it learned.');return}
   select.value=requested&&Array.from(select.options).some(option=>option.value===requested)?requested:select.options[0].value;
   await analyzeLanguage(select.value);
+  await loadSavedTransfers();
  }catch(error){researchStatus(`${error.message}. Start the Babel backend and reload.`)}
 }
+function percent(value){return `${(Number(value)*100).toFixed(1)}%`}
+function renderTransfer(result){
+ const box=$('transferResults');box.replaceChildren();box.hidden=false;
+ const summary=document.createElement('p');
+ const reached=result.examples_to_target===null?'did not reach 70%':`reached 70% after ${Number(result.examples_to_target).toLocaleString()} examples`;
+ const bySeed=(result.individual_runs||[]).map(run=>`seed ${run.seed}: ${run.examples_to_target===null?'not reached':`${Number(run.examples_to_target).toLocaleString()} examples`}`).join(' · ');
+ summary.textContent=`Mean curve ${reached}. Per seed: ${bySeed}. Saved game listener: ${percent(result.saved_game_listener_accuracy)} validation accuracy · Majority baseline: ${percent(result.majority_baseline_accuracy)}.`;box.append(summary);
+ const table=document.createElement('table');table.className='transfer-table';
+ const head=document.createElement('thead'),headRow=document.createElement('tr');
+ for(const title of ['Teaching examples','Validation accuracy (mean, range)','Macro F1 (mean)','Optimizer steps']){const th=document.createElement('th');th.textContent=title;headRow.append(th)}head.append(headRow);table.append(head);
+ const body=document.createElement('tbody');
+ for(const row of result.curve||[]){const tr=document.createElement('tr'),range=`${percent(row.accuracy_min)}–${percent(row.accuracy_max)}`;for(const value of [Number(row.teaching_examples).toLocaleString(),`${percent(row.validation_accuracy)} (${range})`,percent(row.validation_macro_f1),Number(row.optimizer_steps).toLocaleString()]){const td=document.createElement('td');td.textContent=value;tr.append(td)}body.append(tr)}table.append(body);box.append(table);
+ const method=document.createElement('p');method.className='method-note';method.textContent=result.method||'';box.append(method);
+ $('transferStatus').textContent=`Saved run ${result.id} · ${result.replicates} seeds (${result.seed}–${result.seed+result.replicates-1}) · ${Number(result.held_out_validation_rows).toLocaleString()} held-out validation examples.`;
+}
+async function loadSavedTransfers(){
+ try{const response=await fetch(`${researchApi}/transfers`),data=await response.json();if(!response.ok)return;const select=$('savedTransfers');select.replaceChildren(new Option('Choose a saved result',''));for(const run of data.runs||[]){const option=new Option(`${run.created_at?new Date(run.created_at).toLocaleString():run.id} · seed ${run.seed}`,run.id);select.append(option)}}catch{}
+}
+async function showSavedTransfer(id){if(!id)return;try{const response=await fetch(`${researchApi}/transfers/${encodeURIComponent(id)}`),result=await response.json();if(!response.ok)throw new Error(result.detail||'Could not load saved experiment');renderTransfer(result)}catch(error){$('transferStatus').textContent=error.message}}
+async function pollTransfer(id){
+ try{const response=await fetch(`${researchApi}/transfers/${encodeURIComponent(id)}`),result=await response.json();if(!response.ok)throw new Error(result.detail||'Could not read experiment status');
+  if(result.state==='completed'){renderTransfer(result);await loadSavedTransfers();$('savedTransfers').value=id;return}
+  if(result.state==='failed'){$('transferStatus').textContent=result.message||'Experiment failed.';return}
+  $('transferStatus').textContent=`${result.message||'Experiment running'} · ${Math.round((result.progress||0)*100)}% complete`;
+  clearTimeout(transferTimer);transferTimer=setTimeout(()=>pollTransfer(id),900);
+ }catch(error){$('transferStatus').textContent=error.message}
+}
+async function startTransferExperiment(){
+ const sessionId=$('languageSession').value,seed=Number($('transferSeed').value),replicates=Number($('transferReplicates').value);if(!sessionId){$('transferStatus').textContent='Choose a saved game language first.';return}if(!Number.isInteger(seed)||seed<0||seed>2147483647||!Number.isInteger(replicates)||replicates<1||replicates>5||seed+replicates-1>2147483647){$('transferStatus').textContent='Use a valid starting seed and 1–5 repeated runs within the 32-bit seed range.';return}
+ const button=$('startTransfer');button.disabled=true;$('transferResults').hidden=true;$('transferStatus').textContent='Starting the fresh-listener experiment…';
+ try{const response=await fetch(`${researchApi}/transfers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId,seed,replicates})});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Could not start experiment');await pollTransfer(result.id)}catch(error){$('transferStatus').textContent=error.message}finally{button.disabled=false}
+}
+$('startTransfer').onclick=startTransferExperiment;
+$('savedTransfers').onchange=()=>showSavedTransfer($('savedTransfers').value);
 function openResearch(){researchPanel.classList.add('open');researchPanel.setAttribute('aria-hidden','false');$('researchOpen').setAttribute('aria-expanded','true');$('researchClose').focus();loadGameLanguages()}
 function closeResearch(){researchPanel.classList.remove('open');researchPanel.setAttribute('aria-hidden','true');$('researchOpen').setAttribute('aria-expanded','false');$('researchOpen').focus()}
 $('researchOpen').onclick=openResearch;$('researchClose').onclick=closeResearch;$('analyzeLanguage').onclick=()=>analyzeLanguage($('languageSession').value);$('languageSession').onchange=()=>analyzeLanguage($('languageSession').value);researchPanel.addEventListener('click',e=>{if(e.target===researchPanel)closeResearch()});researchPanel.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeResearch()});

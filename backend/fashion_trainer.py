@@ -36,6 +36,7 @@ class FashionGameStats:
         self.lexicon = trainer._lexicon()
         self.dataset = "fashion_mnist"
         self.pretrained_test_accuracy = trainer.pretrained_test_accuracy
+        self.pretrained_epochs = trainer.pretrained_epochs
         self.message_length = trainer.message_length
         self.vocab_size = trainer.vocab_size
         self.training_rows = len(trainer.train_y)
@@ -87,8 +88,10 @@ class FashionTrainer:
 
         self.vocab_size = self.speaker.vocab_size
         self.message_length = self.speaker.message_length
-        self.pretrained_test_accuracy = float(json.loads(summary_path.read_text(encoding="utf-8"))["test_accuracy"])
-        self.epoch = 20
+        pretrained_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        self.pretrained_test_accuracy = float(pretrained_summary["test_accuracy"])
+        self.pretrained_epochs = len(pretrained_summary.get("history", [])) or 20
+        self.epoch = self.pretrained_epochs
         self.baseline = 0.0
         self._last_entropy = 0.0
         self._listener_history: deque[float] = deque(maxlen=50)

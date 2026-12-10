@@ -79,7 +79,7 @@ def analyze_game_session(log_dir: Path, session_id: str) -> dict:
         )
         used_symbols = int((counts.sum(axis=0).sum(axis=0) > 0).sum())
         covered_classes = int(observed.any(axis=1).sum())
-        trace_examples = int(counts.sum())
+        trace_examples = int(counts.sum() / message_length)
         evidence = "full online message counts"
     else:
         entries = [item for item in lexicon if isinstance(item, dict)]

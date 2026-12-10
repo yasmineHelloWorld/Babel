@@ -59,7 +59,7 @@ kbd{float:right;font:600 11px 'Pixelify Sans',monospace;color:#9d9ad8;border:1px
 <div class="hud">
  <div class="bx"><h2>The tide of language</h2>
   <div class="row"><span id="stepLabel">Learning step</span><b id="ep">0</b></div>
-  <div class="row"><span>Shared code</span></div><div class="m"><i id="cm"></i></div>
+  <div class="row"><span id="consistencyLabel">Shared code</span></div><div class="m" role="progressbar" aria-label="Language consistency" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="cm"></i></div>
   <div class="row"><span id="listenerLabel">Listener reads</span><b id="al">0%</b></div>
   <div class="row"><span id="rivalLabel">Rival reads</span><b id="ar">0%</b></div></div>
  <div class="bx"><h2 id="datasetTitle">Lexicon: class → rune message</h2><div class="lg" id="lx"></div><div class="lg fashion-grid" id="fashionLexicon" hidden></div></div>
@@ -213,7 +213,7 @@ cv.addEventListener('pointerdown',e=>{aud();const[x,y]=cvPos(e),h=hit(x,y),gx=x-
 function act(a){if(a=='w')whisper(false);else if(a=='e'){auto=!auto;$('#bE').firstChild.textContent='Evolve: '+(auto?'on':'off');$('#bE').classList.toggle('on',auto)}else if(a=='s')skip();else if(a=='j')judge();
  else if(a=='m'){snd=!snd;$('#bM').firstChild.textContent='Sound: '+(snd?'on':'off');$('#bM').classList.toggle('on',snd);if(snd)aud()}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a)act(b.dataset.a);else if(b.dataset.o!=null)answer(+b.dataset.o);
- else if(b.id=='again'){window.cancelFinale();$('#vd').classList.remove('on');newLang();ent.sp.sign={mode:'obj',o:{s:0,c:2}};ent.li.sign={mode:'q'};ent.rv.sign={mode:'q'};cap('New language reset. Your lexicon is clear. Press Whisper to begin.');hud()}
+ else if(b.id=='again'){window.cancelFinale();$('#vd').classList.remove('on');newLang();ent.sp.sign={mode:'obj',o:{s:0,c:2}};ent.li.sign={mode:'q'};ent.rv.sign={mode:'q'};cap('New game run · the pretrained agents keep their learned code; this run’s update counter starts at zero. Press Whisper to continue.');hud()}
  else if(b.id=='keep'){window.cancelFinale();$('#vd').classList.remove('on');cap('Verdict closed. Keep exploring this language, or begin the judgment again.')}});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==' '){e.preventDefault();act('w')}else if({e:1,s:1,j:1,m:1}[k])act(k)});
 newLang();hud();
@@ -236,9 +236,10 @@ if(_fashionMode){
   document.getElementById('fashionLexicon').hidden=false;
   document.getElementById('lx').hidden=true;
   document.getElementById('datasetTitle').textContent='Fashion-MNIST class → learned rune pair';
+  document.getElementById('consistencyLabel').textContent='Listener decoding success';
   document.getElementById('stepLabel').textContent='Online updates';
-  document.getElementById('listenerLabel').textContent='Listener batch accuracy';
-  document.getElementById('rivalLabel').textContent='Frozen rival accuracy';
+  document.getElementById('listenerLabel').textContent='Listener accuracy';
+  document.getElementById('rivalLabel').textContent='Rival accuracy';
   document.querySelector('[data-a="s"]').innerHTML='Practice +25 real batches<kbd>S</kbd>';
   cap('Connecting to the real Fashion-MNIST agents…');
 }
@@ -316,7 +317,7 @@ function _connect(){
   var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
   var host = location.port==='8766' ? location.hostname+':8000' : (location.host || 'localhost:8000');
   try { _ws = new WebSocket(proto + host + '/ws?mode='+(_fashionMode?'fashion':'classic')); } catch(e){ return; }
-  _ws.onopen = function(){ wsReady=true; _setDot(true);if(_fashionMode)cap('Fashion-MNIST agents loaded · Whisper trains on real images; the Rival is the frozen pretrained checkpoint.'); };
+  _ws.onopen = function(){ wsReady=true; _setDot(true);if(_fashionMode)cap('Run updates start at zero · agents load the saved Fashion-MNIST checkpoint; each Whisper trains on real images. The Rival stays frozen.'); };
   _ws.onclose = function(){
     var hadLiveBackend=wsReady;
     wsReady=false; _wsWaiting=false; _evolveActive=false;
@@ -352,9 +353,10 @@ function _connect(){
         document.getElementById('fashionLexicon').hidden=false;
         document.getElementById('lx').hidden=true;
         document.getElementById('datasetTitle').textContent='Fashion-MNIST class → learned rune pair';
+        document.getElementById('consistencyLabel').textContent='Listener decoding success';
         document.getElementById('stepLabel').textContent='Online updates';
-        document.getElementById('listenerLabel').textContent='Listener batch accuracy';
-        document.getElementById('rivalLabel').textContent='Frozen rival accuracy';
+        document.getElementById('listenerLabel').textContent='Listener accuracy';
+        document.getElementById('rivalLabel').textContent='Rival accuracy';
         document.querySelector('[data-a="s"]').innerHTML='Practice +25 real batches<kbd>S</kbd>';
         _renderFashionLexicon(msg.lexicon);
       }
@@ -565,8 +567,9 @@ var _hudOrig = hud;
 hud = function(){
   _hudOrig();
   if(_serverStats){
-    $('#ep').textContent = _serverStats.epoch;
+    $('#ep').textContent = Math.max(0,_serverStats.epoch-(_serverStats.pretrained_epochs||0));
     $('#cm').style.width = Math.round(_serverStats.consistency * 100) + '%';
+    document.querySelector('.m[role="progressbar"]').setAttribute('aria-valuenow',String(Math.round(_serverStats.consistency*100)));
     $('#al').textContent = Math.round(_serverStats.listener_acc * 100) + '%';
     $('#ar').textContent = Math.round(_serverStats.rival_acc * 100) + '%';
   }
@@ -623,14 +626,14 @@ function scheduleFinale(){
       rival:J.riv||0,
       rounds:answers.length||8,
       answers:answers,
-      epochs:EP||0,
+      epochs:_serverStats?Math.max(0,(_serverStats.epoch||0)-(_serverStats.pretrained_epochs||20)):Math.max(0,EP||0),
       listenerAccuracy:_serverStats?Math.round(_serverStats.listener_acc*100):null,
       rivalAccuracy:_serverStats?Math.round(_serverStats.rival_acc*100):null,
       backend:!!wsReady,
       fashion:_fashionMode?{
         dataset:'Fashion-MNIST',
         pretrainedTestAccuracy:_serverStats?Math.round((_serverStats.pretrained_test_accuracy||0)*10000)/100:null,
-        onlineUpdates:_serverStats?Math.max(0,(_serverStats.epoch||20)-20):0,
+        onlineUpdates:_serverStats?Math.max(0,(_serverStats.epoch||0)-(_serverStats.pretrained_epochs||20)):0,
         messageLength:_serverStats?(_serverStats.message_length||2):2,
         vocabSize:_serverStats?(_serverStats.vocab_size||16):16,
         trainingRows:_serverStats?(_serverStats.training_rows||51000):51000,

@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSoc
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import research
+from . import research, transfer_learning
 from .config import Settings, get_settings
 from .fashion_trainer import FashionTrainer
 from .language_analysis import analyze_game_session, list_game_sessions
@@ -156,6 +156,44 @@ async def game_language_analysis(session_id: str) -> JSONResponse:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.get("/api/research/transfers")
+async def saved_language_transfers() -> JSONResponse:
+    return JSONResponse({"runs": transfer_learning.list_transfers(settings.log_dir)})
+
+
+@app.post("/api/research/transfers")
+async def start_language_transfer(request: Request) -> JSONResponse:
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Request body must be a JSON object")
+        session_id = payload.get("session_id")
+        seed = int(payload.get("seed", 17))
+        replicates = int(payload.get("replicates", 3))
+        if not isinstance(session_id, str):
+            raise ValueError("session_id is required")
+        return JSONResponse(
+            transfer_learning.start_transfer(settings.log_dir, session_id, seed, replicates),
+            status_code=202,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/research/transfers/{transfer_id}")
+async def language_transfer_result(transfer_id: str) -> JSONResponse:
+    try:
+        return JSONResponse(transfer_learning.get_transfer(settings.log_dir, transfer_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/research/training")
 async def start_research_training(request: Request) -> JSONResponse:
     try:
@@ -272,6 +310,7 @@ def _stats_msg(stats: TrainStats) -> dict:
             {
                 "dataset": stats.dataset,
                 "pretrained_test_accuracy": stats.pretrained_test_accuracy,
+                "pretrained_epochs": stats.pretrained_epochs,
                 "message_length": stats.message_length,
                 "vocab_size": stats.vocab_size,
                 "training_rows": stats.training_rows,
